@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { parseJson, route, uuid } from '@/lib/api';
+import { parseJson, route } from '@/lib/api';
 import { requireMember } from '@/lib/auth/requireMember';
 
 const Body = z.object({

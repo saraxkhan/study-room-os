@@ -44,9 +44,9 @@ export function useYDoc(roomId: string, name: 'notes' | 'board') {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event: string, session: any) => {
-      if (session?.access_token && hp) {
-        hp.configuration.token = session.access_token;
+    } = supabase.auth.onAuthStateChange((event: string, session: unknown) => {
+      if ((session as { access_token?: string })?.access_token && hp) {
+        hp.configuration.token = (session as { access_token: string }).access_token;
       }
     });
 

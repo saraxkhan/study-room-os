@@ -78,7 +78,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
 
   const isFocusing =
     timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
-  const sessionId = (timerState.timer as any)?.session_id;
+  const sessionId = (timerState.timer as unknown as { session_id?: string })?.session_id;
 
   // AI Transcription capture loop
   useEffect(() => {

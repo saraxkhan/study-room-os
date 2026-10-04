@@ -8,7 +8,7 @@ import type { Database } from './types';
 /** Per-request server client bound to the user's auth cookies (RLS applies). */
 export async function createClient(): Promise<SupabaseClient<Database>> {
   const cookieStore = await cookies();
-  // @ts-ignore - mismatch between generic Database and client
+  // @ts-expect-error Supabase types are overly strict on Database config - mismatch between generic Database and client
   return createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,

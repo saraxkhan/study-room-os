@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { route, parseJson } from '@/lib/api';
+import { route, parseJson, unauthorized } from '@/lib/api';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GoogleGenAI } from '@google/genai';
 import { serverEnv } from '@/lib/env.server';
 import { ReportSchema, type ReportResult } from '@/lib/ai/schema';
+import type { ReportStatus } from '@/lib/supabase/types';
 import { REPORT_PROMPT } from '@/lib/ai/prompts';
 
 export const maxDuration = 60;
@@ -27,7 +28,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
   const body = await parseJson(req, Body);
 
   try {
-    const ai = new GoogleGenAI({ apiKey: (serverEnv as any).GEMINI_API_KEY || process.env.GEMINI_API_KEY! });
+    const ai = new GoogleGenAI({ apiKey: (serverEnv as unknown as { GEMINI_API_KEY: string }).GEMINI_API_KEY || process.env.GEMINI_API_KEY! });
     const userPrompt = `
       Inputs:
       Notes: ${body.notesText || 'No notes taken.'}
@@ -54,13 +55,13 @@ export const POST = route<Ctx>(async (req, { params }) => {
 
     try {
       resultJson = await generate();
-      const raw = JSON.parse(resultJson.replace(/^```json/m, '').replace(/```$/m, '').trim());
+      const raw = JSON.parse(resultJson!.replace(/^```json/m, '').replace(/```$/m, '').trim());
       parsed = ReportSchema.parse(raw);
     } catch (err) {
       console.warn('First AI generation failed validation. Retrying...', err);
       // Retry once
       resultJson = await generate((err as Error).message);
-      const raw = JSON.parse(resultJson.replace(/^```json/m, '').replace(/```$/m, '').trim());
+      const raw = JSON.parse(resultJson!.replace(/^```json/m, '').replace(/```$/m, '').trim());
       parsed = ReportSchema.parse(raw);
     }
 
@@ -82,7 +83,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
     await admin
       .from('session_reports')
       .update({
-        status: 'completed' as any,
+        status: 'completed' as unknown as ReportStatus,
         summary: parsed.summary,
         key_concepts: parsed.key_concepts,
         action_items: parsed.action_items,
@@ -95,7 +96,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
     await admin
       .from('session_reports')
       .update({
-        status: 'failed' as any,
+        status: 'failed' as unknown as ReportStatus,
         error: (error as Error).message,
         updated_at: new Date().toISOString(),
       })

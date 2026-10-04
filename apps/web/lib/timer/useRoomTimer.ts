@@ -56,7 +56,7 @@ export function useRoomTimer(roomId: string, getPresentUserIds: () => string[]) 
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'room_timers', filter: `room_id=eq.${roomId}` },
-        (payload: any) => applyRow(payload.new as RoomTimer),
+        (payload: unknown) => applyRow((payload as { new: RoomTimer }).new),
       )
       .subscribe((status: string) => {
         if (status === 'SUBSCRIBED') {

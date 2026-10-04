@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { route } from '@/lib/api';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { serverEnv } from '@/lib/env.server';
 import { GoogleGenAI } from '@google/genai';
 
@@ -19,7 +18,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
   }
 
   // Simplified cookie auth
-  const admin = createAdminClient();
+
   const formData = await req.formData();
   const audioBlob = formData.get('audio') as Blob | null;
 
@@ -28,7 +27,8 @@ export const POST = route<Ctx>(async (req, { params }) => {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: (serverEnv as any).GEMINI_API_KEY || process.env.GEMINI_API_KEY! });
+    // @ts-expect-error env types might not have GEMINI_API_KEY
+    const ai = new GoogleGenAI({ apiKey: serverEnv.GEMINI_API_KEY || process.env.GEMINI_API_KEY! });
     
     // Convert Blob to Base64
     const arrayBuffer = await audioBlob.arrayBuffer();

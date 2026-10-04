@@ -38,7 +38,7 @@ export const GET = route<Ctx>(async (req, { params }) => {
     
     dailyStats[dateStr].events += 1;
     
-    if (event.type === 'timer_completed' as any) {
+    if (event.type === 'session_ended') {
       // We assume payload has phase/duration, but if it's missing we just bump blocks
       dailyStats[dateStr].blocks_completed += 1;
       // standard pomodoro is 25m, or read from payload
@@ -49,7 +49,7 @@ export const GET = route<Ctx>(async (req, { params }) => {
   }
 
   // Calculate current streak
-  const activeDates = Object.keys(dailyStats).filter(d => dailyStats[d].blocks_completed > 0);
+  const activeDates = Object.keys(dailyStats).filter(d => dailyStats[d]!.blocks_completed > 0);
   const streakInfo = computeStreaks(activeDates);
 
   return NextResponse.json({

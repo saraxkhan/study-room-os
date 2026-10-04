@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Avatar } from '@/components/ui/avatar';
-import { Tooltip } from '@/components/ui/tooltip';
+
 import { Mic, MicOff } from 'lucide-react';
 import type { Profile } from '@/lib/supabase/types';
 
@@ -29,8 +29,9 @@ export function PresenceList({
         const state = channel.presenceState();
         const next: Record<string, { profile: Profile }> = {};
         for (const id in state) {
-          // pick the first presence record per user id
-          next[id] = state[id][0] as unknown as { profile: Profile };
+          if (state[id] && state[id]![0]) {
+            next[id] = state[id]![0] as unknown as { profile: Profile };
+          }
         }
         setPresences(next);
       })
@@ -55,7 +56,7 @@ export function PresenceList({
         {users.map((u) => (
           <div key={u.id} className="flex items-center gap-3">
             <div className="relative">
-              <Avatar src={u.avatar_url} alt={u.display_name} size="sm" fallback={u.display_name} color={u.color} />
+              <Avatar src={u.avatar_url} name={u.display_name} size={32} color={u.color} />
               <div className="absolute -bottom-1 -right-1 rounded-full border-2 border-surface bg-bg p-0.5 text-muted">
                 {/* Normally we'd sync this with LiveKit speaking state, simplifying for UI */}
                 {isFocusing ? <MicOff className="size-2.5 text-warn" /> : <Mic className="size-2.5" />}

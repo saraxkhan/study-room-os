@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRoomTimer } from '@/lib/timer/useRoomTimer';
-import { useServerClock } from '@/lib/timer/useServerClock';
+
 import { TimerHud } from '@/components/room/TimerHud';
 import { NotesEditor } from '@/components/room/NotesEditor';
 import { VoicePanel } from '@/components/room/VoicePanel';
 import { Whiteboard } from '@/components/room/Whiteboard';
 import { PresenceList } from '@/components/room/PresenceList';
-import { ActivityHeatmap } from '@/components/room/ActivityHeatmap';
+import { RoomStats } from '@/components/room/RoomStats';
+import { ActivityFeed } from '@/components/room/ActivityFeed';
 import { cn } from '@/lib/utils';
 import type { Profile } from '@/lib/supabase/types';
 
@@ -20,8 +21,8 @@ export default function RoomLayout({
   profile: Profile;
 }) {
   const [activeTab, setActiveTab] = useState<'notes' | 'board'>('notes');
-  const clock = useServerClock();
-  const timerState = useRoomTimer(roomId, clock.offset);
+
+  const timerState = useRoomTimer(roomId, () => []);
 
   const isFocusing =
     timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
@@ -36,7 +37,8 @@ export default function RoomLayout({
         
         <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-6">
           <PresenceList roomId={roomId} isFocusing={isFocusing} currentUser={profile} />
-          <ActivityHeatmap roomId={roomId} />
+          <RoomStats roomId={roomId} />
+          <ActivityFeed roomId={roomId} />
         </div>
 
         <div className="mt-auto border-t border-border/50">
