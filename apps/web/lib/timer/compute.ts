@@ -177,9 +177,11 @@ export function transition(
           phase_duration_seconds: durationFor(phase),
           remaining_at_pause: null,
           cycle: current.cycle + 1,
+        },
+      };
+    }
   }
 }
-
 export function computeCaptureOffset(chunkStartServerTimeMs: number, sessionStartMs: number): number {
   return Math.floor((chunkStartServerTimeMs - sessionStartMs) / 1000);
 }

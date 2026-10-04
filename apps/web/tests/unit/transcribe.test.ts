@@ -22,6 +22,15 @@ vi.mock('@/lib/auth/requireMember', () => ({
   requireMember: () => mockRequireMember()
 }));
 
+vi.mock('@/lib/env.server', () => ({
+  serverEnv: {
+    OPENAI_API_KEY: 'test-key',
+    TRANSCRIBE_MODEL: 'whisper-1',
+    AI_MODEL: 'test-model',
+    GEMINI_API_KEY: 'test-gemini'
+  }
+}));
+
 vi.mock('server-only', () => ({}));
 
 import { POST } from '../../app/api/sessions/[sessionId]/transcribe/route';
@@ -29,8 +38,6 @@ import { POST } from '../../app/api/sessions/[sessionId]/transcribe/route';
 describe('Transcription - OpenAI integration', () => {
   beforeEach(() => {
     mockInsert.mockClear();
-    process.env.OPENAI_API_KEY = 'test-key';
-    process.env.TRANSCRIBE_MODEL = 'whisper-1';
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ text: 'mocked transcription text' })

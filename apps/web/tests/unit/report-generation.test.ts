@@ -24,6 +24,15 @@ vi.mock('@/lib/supabase/admin', () => ({
   })
 }));
 
+vi.mock('@/lib/env.server', () => ({
+  serverEnv: {
+    OPENAI_API_KEY: 'test-key',
+    TRANSCRIBE_MODEL: 'whisper-1',
+    AI_MODEL: 'test-model',
+    GEMINI_API_KEY: 'test-gemini'
+  }
+}));
+
 vi.mock('server-only', () => ({}));
 import { POST } from '../../app/api/sessions/[sessionId]/report/generate/route';
 
