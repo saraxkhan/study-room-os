@@ -4,8 +4,20 @@ import {
   progress,
   remainingSeconds,
   transition,
+  computeCaptureOffset,
   type TimerRow,
 } from '@/lib/timer/compute';
+
+describe('computeCaptureOffset', () => {
+  it('computes offset correctly with skewed clock', () => {
+    const sessionStart = 100000;
+    const chunkStartServerTime = 105000;
+    
+    // The client's clock might be skewed, but we pass the resolved server time
+    // which has already been offset.
+    expect(computeCaptureOffset(chunkStartServerTime, sessionStart)).toBe(5);
+  });
+});
 
 const T0 = Date.parse('2026-01-01T10:00:00.000Z');
 const room = { focus_seconds: 1500, break_seconds: 300 };

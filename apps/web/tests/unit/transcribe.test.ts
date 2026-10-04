@@ -28,6 +28,7 @@ import { POST } from '../../app/api/sessions/[sessionId]/transcribe/route';
 
 describe('Transcription - OpenAI integration', () => {
   beforeEach(() => {
+    mockInsert.mockClear();
     process.env.OPENAI_API_KEY = 'test-key';
     process.env.TRANSCRIBE_MODEL = 'whisper-1';
     global.fetch = vi.fn().mockResolvedValue({
@@ -73,5 +74,33 @@ describe('Transcription - OpenAI integration', () => {
       offset_seconds: 15,
       text: 'mocked transcription text'
     }));
+  });
+
+  it('drops short transcription results (< 3 chars)', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ text: 'hi' })
+    }) as any;
+
+    const formData = new FormData();
+    formData.append('audio', new Blob(['dummy audio content'], { type: 'audio/webm' }), 'audio.webm');
+    
+    const req = new NextRequest('http://localhost/api', { method: 'POST', body: formData });
+    await POST(req as any, { params: Promise.resolve({ sessionId: 'session1' }) } as any);
+    
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it('derives correct extension for mp4', async () => {
+    const formData = new FormData();
+    formData.append('audio', new Blob(['dummy audio content'], { type: 'audio/mp4' }), 'audio.mp4');
+    
+    const req = new NextRequest('http://localhost/api', { method: 'POST', body: formData });
+    await POST(req as any, { params: Promise.resolve({ sessionId: 'session1' }) } as any);
+    
+    const fetchCallArgs = vi.mocked(global.fetch).mock.calls[0][1] as RequestInit;
+    const body = fetchCallArgs.body as FormData;
+    const file = body.get('file') as File;
+    expect(file.name).toBe('audio.mp4');
   });
 });

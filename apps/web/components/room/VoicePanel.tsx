@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { RoomTimerState } from '@/lib/timer/useRoomTimer';
+import { computeCaptureOffset } from '@/lib/timer/compute';
 import { Track } from 'livekit-client';
 import { createClient } from '@/lib/supabase/client';
 
@@ -118,7 +119,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
     const startRecordingChunk = () => {
       if (!stream || !active) return;
       
-      const chunkStart = Date.now();
+      const thisChunkStart = timerState.serverNow();
       
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') 
         ? 'audio/webm;codecs=opus' 
@@ -128,7 +129,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
       
       mediaRecorder.ondataavailable = async (e) => {
         if (e.data.size > 0 && active) {
-          const currentOffset = Math.floor((chunkStart - sessionStart) / 1000);
+          const currentOffset = computeCaptureOffset(thisChunkStart, sessionStart);
           
           const formData = new FormData();
           formData.append('audio', e.data);

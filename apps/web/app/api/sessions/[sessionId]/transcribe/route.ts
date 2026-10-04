@@ -52,15 +52,14 @@ export const POST = route<Ctx>(async (req, { params }) => {
   }
 
   try {
-    const openaiApiKey = (serverEnv as unknown as { OPENAI_API_KEY: string }).OPENAI_API_KEY || process.env.OPENAI_API_KEY;
-    const model = (serverEnv as unknown as { TRANSCRIBE_MODEL: string }).TRANSCRIBE_MODEL || process.env.TRANSCRIBE_MODEL || 'whisper-1';
+    const openaiApiKey = serverEnv.OPENAI_API_KEY;
+    const model = serverEnv.TRANSCRIBE_MODEL;
 
-    if (!openaiApiKey) {
-      throw new Error('OPENAI_API_KEY is not set');
-    }
+    const ext = audioBlob.type.includes('mp4') ? 'mp4' : 'webm';
+    const filename = `audio.${ext}`;
 
     const openAiFormData = new FormData();
-    openAiFormData.append('file', audioBlob, 'audio.webm');
+    openAiFormData.append('file', audioBlob, filename);
     openAiFormData.append('model', model);
     openAiFormData.append('response_format', 'json');
 
@@ -81,7 +80,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
     const result = await response.json();
     const text = result.text?.trim() || '';
 
-    if (text) {
+    if (text && text.length >= 3) {
       const offsetSeconds = parseInt(formData.get('offsetSeconds') as string || '0', 10);
       await admin.from('transcript_segments').insert({
         session_id: sessionId,

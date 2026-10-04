@@ -28,17 +28,14 @@ export const POST = route<Ctx>(async (req, { params }) => {
   const body = await parseJson(req, Body);
 
   try {
-    const ai = new GoogleGenAI({ apiKey: (serverEnv as unknown as { GEMINI_API_KEY: string }).GEMINI_API_KEY || process.env.GEMINI_API_KEY! });
+    const ai = new GoogleGenAI({ apiKey: serverEnv.GEMINI_API_KEY });
     const userPrompt = `
       Inputs:
       Notes: ${body.notesText || 'No notes taken.'}
       Whiteboard Labels: ${(body.boardLabels || []).join(', ') || 'None'}
     `;
 
-    const modelName = (serverEnv as unknown as { AI_MODEL: string }).AI_MODEL || process.env.AI_MODEL;
-    if (!modelName) {
-      throw new Error('AI_MODEL environment variable is not set');
-    }
+    const modelName = serverEnv.AI_MODEL;
 
     const generate = async (retryError?: string) => {
       try {
