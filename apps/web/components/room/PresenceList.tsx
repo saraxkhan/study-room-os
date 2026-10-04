@@ -30,7 +30,7 @@ export function PresenceList({
         const next: Record<string, { profile: Profile }> = {};
         for (const id in state) {
           // pick the first presence record per user id
-          next[id] = state[id][0] as { profile: Profile };
+          next[id] = state[id][0] as unknown as { profile: Profile };
         }
         setPresences(next);
       })

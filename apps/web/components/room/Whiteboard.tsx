@@ -9,7 +9,6 @@ import type { Profile } from '@/lib/supabase/types';
 export function Whiteboard({ roomId, profile }: { roomId: string; profile: Profile }) {
   const { doc, provider, status } = useYDoc(roomId, 'board');
   const store = useYjsStore({
-    room: roomId,
     doc,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     provider: provider as any, // tldraw bindings use any for provider

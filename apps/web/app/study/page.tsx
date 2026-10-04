@@ -108,7 +108,7 @@ export default function StudyPage() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-bg p-4 text-center">
         <div className="text-4xl mb-4">🎉</div>
-        <h1 className="text-2xl font-bold text-fg mb-2">You're all caught up!</h1>
+        <h1 className="text-2xl font-bold text-fg mb-2">You&apos;re all caught up!</h1>
         <p className="text-muted mb-8">No more cards due right now.</p>
         <Button onClick={() => router.push('/dashboard')}>Back to Dashboard</Button>
       </div>

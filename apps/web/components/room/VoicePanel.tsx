@@ -6,7 +6,6 @@ import {
   RoomAudioRenderer,
   useIsSpeaking,
   useLocalParticipant,
-  useRoomContext,
   useConnectionState,
 } from '@livekit/components-react';
 import { Mic, MicOff } from 'lucide-react';
@@ -66,11 +65,16 @@ export function VoicePanel({ roomId, timerState }: { roomId: string; timerState:
   );
 }
 
+import { ConsentDialog } from './ConsentDialog';
+
 function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
-  const room = useRoomContext();
   const { localParticipant } = useLocalParticipant();
   const isSpeaking = useIsSpeaking(localParticipant);
   const state = useConnectionState();
+
+  const [consentOpen, setConsentOpen] = useState(true);
+  const [consented, setConsented] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
 
   const isFocusing =
     timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
@@ -83,32 +87,73 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
     }
   }, [isFocusing, localParticipant]);
 
+  const handleAcceptConsent = () => {
+    setConsented(true);
+    setConsentOpen(false);
+    setIsTranscribing(true);
+  };
+
+  const handleDeclineConsent = () => {
+    setConsented(false);
+    setConsentOpen(false);
+    setIsTranscribing(false);
+  };
+
+  const handleStopTranscription = () => {
+    setIsTranscribing(false);
+    toast.info('Transcription stopped.');
+  };
+
   const toggleMic = () => {
     if (isFocusing) return;
+    if (!consented) {
+      toast.error('You must consent to transcription to use the microphone.');
+      setConsentOpen(true);
+      return;
+    }
     void localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
   };
 
   const micOn = localParticipant.isMicrophoneEnabled;
 
   return (
-    <div className="flex items-center justify-between p-4">
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-fg">Voice Chat</span>
-        <Badge tone={state === 'connected' ? 'success' : 'neutral'} dot pulse={state === 'connected'}>
-          {state}
-        </Badge>
-      </div>
+    <>
+      <ConsentDialog open={consentOpen} onAccept={handleAcceptConsent} onDecline={handleDeclineConsent} />
+      <div className="flex flex-col gap-2 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-fg">Voice Chat</span>
+            <div className="flex gap-2 items-center">
+              <Badge tone={state === 'connected' ? 'success' : 'neutral'} dot pulse={state === 'connected'}>
+                {state}
+              </Badge>
+              {isTranscribing && (
+                <Badge tone="accent" dot pulse>
+                  Transcribing
+                </Badge>
+              )}
+            </div>
+          </div>
 
-      <Button
-        variant={isFocusing ? 'outline' : micOn ? 'cyan' : 'ghost'}
-        size="icon"
-        onClick={toggleMic}
-        disabled={isFocusing}
-        title={isFocusing ? 'Muted during focus block' : micOn ? 'Mute mic' : 'Unmute mic'}
-        className={micOn && !isFocusing && isSpeaking ? 'shadow-[var(--shadow-glow-cyan)]' : ''}
-      >
-        {micOn ? <Mic /> : <MicOff />}
-      </Button>
-    </div>
+          <div className="flex items-center gap-2">
+            {isTranscribing && (
+              <Button variant="ghost" size="sm" onClick={handleStopTranscription} className="text-xs text-muted hover:text-warn">
+                Stop AI
+              </Button>
+            )}
+            <Button
+              variant={isFocusing ? 'outline' : micOn ? 'cyan' : 'ghost'}
+              size="icon"
+              onClick={toggleMic}
+              disabled={isFocusing}
+              title={isFocusing ? 'Muted during focus block' : micOn ? 'Mute mic' : 'Unmute mic'}
+              className={micOn && !isFocusing && isSpeaking ? 'shadow-[var(--shadow-glow-cyan)]' : ''}
+            >
+              {micOn ? <Mic /> : <MicOff />}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

@@ -15,7 +15,7 @@ export function SessionReportModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [report, setReport] = useState<{ status: string; summary?: string; key_concepts?: unknown; action_items?: unknown; error?: string } | null>(null);
+  const [report, setReport] = useState<{ status: string; summary?: string | null; key_concepts?: unknown; action_items?: unknown; error?: string | null } | null>(null);
 
   useEffect(() => {
     if (!open || !sessionId) return;
@@ -49,7 +49,7 @@ export function SessionReportModal({
           filter: `session_id=eq.${sessionId}`,
         },
         (payload) => {
-          if (active) setReport(payload.new as { status: string; summary?: string; key_concepts?: unknown; action_items?: unknown; error?: string });
+          if (active) setReport(payload.new as { status: string; summary?: string | null; key_concepts?: unknown; action_items?: unknown; error?: string | null });
         }
       )
       .subscribe();
