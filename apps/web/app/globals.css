@@ -1,0 +1,312 @@
+@import 'tailwindcss';
+
+/* ============================================================
+   Study Room OS — design tokens
+   Dark-first, "engineered" aesthetic. Light theme via [data-theme='light'].
+   ============================================================ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, 'SFMono-Regular', monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-elevated: var(--elevated);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+
+  --color-accent: #6366f1;
+  --color-accent-hover: #7c7ff5;
+  --color-accent-soft: rgb(99 102 241 / 0.14);
+  --color-cyan: #22d3ee;
+  --color-cyan-soft: rgb(34 211 238 / 0.14);
+  --color-focus: #6366f1;
+  --color-break: #22c55e;
+  --color-break-soft: rgb(34 197 94 / 0.14);
+  --color-danger: #f43f5e;
+  --color-danger-soft: rgb(244 63 94 / 0.14);
+  --color-warn: #f59e0b;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-glow: 0 0 0 1px rgb(99 102 241 / 0.4), 0 0 32px -4px rgb(99 102 241 / 0.45);
+  --shadow-glow-cyan: 0 0 0 1px rgb(34 211 238 / 0.35), 0 0 32px -4px rgb(34 211 238 / 0.4);
+  --shadow-glow-break: 0 0 0 1px rgb(34 197 94 / 0.4), 0 0 32px -4px rgb(34 197 94 / 0.4);
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 20px 40px -24px rgb(0 0 0 / 0.6);
+
+  --animate-pulse-ring: pulse-ring 1.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-shimmer: shimmer 2.2s linear infinite;
+  --animate-blink: blink 1.2s steps(2, start) infinite;
+
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgb(34 211 238 / 0.6); }
+    100% { box-shadow: 0 0 0 8px rgb(34 211 238 / 0); }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+  @keyframes blink {
+    to { visibility: hidden; }
+  }
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface-2: #171722;
+  --elevated: #1c1c29;
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.14);
+  --fg: #ececf3;
+  --muted: #9a9ab0;
+  --subtle: #5d5d73;
+  --grid-line: rgb(255 255 255 / 0.035);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f7f7fb;
+  --surface: #ffffff;
+  --surface-2: #f1f1f7;
+  --elevated: #ffffff;
+  --border: rgb(10 10 30 / 0.09);
+  --border-strong: rgb(10 10 30 / 0.16);
+  --fg: #12121a;
+  --muted: #5c5c72;
+  --subtle: #9a9ab0;
+  --grid-line: rgb(10 10 30 / 0.05);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection {
+    background: rgb(99 102 241 / 0.35);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* Subtle engineering grid used on backgrounds */
+  .bg-grid {
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .bg-grid-fade {
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+
+  /* Small uppercase mono labels: SESSION 02:14:09, SYNC: CONNECTED */
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .glass {
+    background: color-mix(in oklab, var(--surface) 72%, transparent);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border: 1px solid var(--border);
+  }
+
+  .text-gradient {
+    background: linear-gradient(100deg, #fff 10%, #a5b4fc 45%, #22d3ee 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  [data-theme='light'] .text-gradient {
+    background: linear-gradient(100deg, #12121a 10%, #6366f1 50%, #0891b2 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--surface-2) 0%,
+      var(--elevated) 50%,
+      var(--surface-2) 100%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+    border-radius: var(--radius-sm);
+  }
+
+  /* Tiptap editor content */
+  .prose-notes {
+    line-height: 1.7;
+    font-size: 15px;
+  }
+  .prose-notes:focus {
+    outline: none;
+  }
+  .prose-notes > * + * {
+    margin-top: 0.6em;
+  }
+  .prose-notes h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .prose-notes h2 {
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .prose-notes h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .prose-notes ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  .prose-notes ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .prose-notes code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 0.1em 0.35em;
+    border-radius: 5px;
+  }
+  .prose-notes pre {
+    font-family: var(--font-mono);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 0.9em 1em;
+    border-radius: var(--radius-md);
+    overflow-x: auto;
+  }
+  .prose-notes pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+  .prose-notes blockquote {
+    border-left: 2px solid var(--color-accent);
+    padding-left: 1em;
+    color: var(--muted);
+  }
+  .prose-notes ul[data-type='taskList'] {
+    list-style: none;
+    padding-left: 0.2em;
+  }
+  .prose-notes ul[data-type='taskList'] li {
+    display: flex;
+    gap: 0.55em;
+    align-items: flex-start;
+  }
+  .prose-notes ul[data-type='taskList'] li > label {
+    margin-top: 0.3em;
+  }
+  .prose-notes ul[data-type='taskList'] input[type='checkbox'] {
+    accent-color: var(--color-accent);
+    width: 15px;
+    height: 15px;
+  }
+  .prose-notes p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--subtle);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+
+  /* Collaboration cursors (Tiptap) */
+  .collaboration-cursor__caret {
+    position: relative;
+    margin-left: -1px;
+    margin-right: -1px;
+    border-left: 1px solid;
+    border-right: 1px solid;
+    word-break: normal;
+    pointer-events: none;
+  }
+  .collaboration-cursor__label {
+    position: absolute;
+    top: -1.45em;
+    left: -1px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 3px 5px;
+    border-radius: 4px 4px 4px 0;
+    color: #0a0a0f;
+    white-space: nowrap;
+    user-select: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
