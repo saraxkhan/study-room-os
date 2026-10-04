@@ -1,25 +1,17 @@
 import {
-  InstancePresenceRecordType,
-  computeBoundingBox,
-  createPresenceStateDerivation,
   createTLStore,
   defaultShapeUtils,
-  defaultUserPreferences,
-  getUserPreferences,
   setUserPreferences,
 } from 'tldraw';
-import { useEffect, useMemo, useState } from 'react';
-import { YKeyValue } from 'y-utility/y-keyvalue';
+import { useEffect, useState } from 'react';
 import * as Y from 'yjs';
 
 // Minimal implementation of yjs sync for tldraw (derived from official tldraw yjs example)
 export function useYjsStore({
-  room,
   doc,
   provider,
   userInfo,
 }: {
-  room: string;
   doc: Y.Doc;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   provider: any;
