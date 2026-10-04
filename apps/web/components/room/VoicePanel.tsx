@@ -72,7 +72,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
   const isSpeaking = useIsSpeaking(localParticipant);
   const state = useConnectionState();
 
-  const [consentOpen, setConsentOpen] = useState(true);
+  const [consentOpen, setConsentOpen] = useState(false);
   const [consented, setConsented] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
 
@@ -80,9 +80,11 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
     timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
   const sessionId = (timerState.timer as unknown as { session_id?: string })?.session_id;
 
+  const isBreak = timerState.timer?.phase === 'break';
+
   // AI Transcription capture loop
   useEffect(() => {
-    if (!isTranscribing || !sessionId) return;
+    if (!isTranscribing || !sessionId || !isBreak) return;
     let active = true;
     let mediaRecorder: MediaRecorder | null = null;
     let stream: MediaStream | null = null;
@@ -136,7 +138,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
         stream.getTracks().forEach((t) => t.stop());
       }
     };
-  }, [isTranscribing, sessionId]);
+  }, [isTranscribing, sessionId, isBreak]);
 
   // Focus mode force-mute
   useEffect(() => {
@@ -158,6 +160,14 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
     setIsTranscribing(false);
   };
 
+  const handleStartTranscription = () => {
+    if (consented) {
+      setIsTranscribing(true);
+    } else {
+      setConsentOpen(true);
+    }
+  };
+
   const handleStopTranscription = () => {
     setIsTranscribing(false);
     toast.info('Transcription stopped.');
@@ -165,11 +175,6 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
 
   const toggleMic = () => {
     if (isFocusing) return;
-    if (!consented) {
-      toast.error('You must consent to transcription to use the microphone.');
-      setConsentOpen(true);
-      return;
-    }
     void localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
   };
 
@@ -195,9 +200,13 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {isTranscribing && (
+            {isTranscribing ? (
               <Button variant="ghost" size="sm" onClick={handleStopTranscription} className="text-xs text-muted hover:text-warn">
                 Stop AI
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={handleStartTranscription} disabled={!sessionId} className="text-xs text-muted hover:text-accent">
+                Start AI
               </Button>
             )}
             <Button
