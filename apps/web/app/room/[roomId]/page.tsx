@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation';
-import { createServerClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import RoomLayout from '@/components/room/RoomLayout';
 
 export default async function RoomPage({ params }: { params: Promise<{ roomId: string }> }) {
   const { roomId } = await params;
-  const supabase = await createServerClient();
+  const supabase = await createClient();
 
   const {
     data: { user },

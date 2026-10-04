@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { route } from '@/lib/api';
 import { requireMember } from '@/lib/auth/requireMember';
-import { calculateStreak } from '@/lib/streaks';
+import { computeStreaks } from '@/lib/streaks';
 
 type Ctx = { params: Promise<{ roomId: string }> };
 
@@ -30,7 +30,7 @@ export const GET = route<Ctx>(async (req, { params }) => {
     const date = new Date(event.created_at);
     date.setMinutes(date.getMinutes() - tzOffset); // tzOffset is typically in minutes, like getTimezoneOffset()
     
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = date.toISOString().substring(0, 10);
     
     if (!dailyStats[dateStr]) {
       dailyStats[dateStr] = { blocks_completed: 0, focus_minutes: 0, events: 0 };
@@ -50,10 +50,10 @@ export const GET = route<Ctx>(async (req, { params }) => {
 
   // Calculate current streak
   const activeDates = Object.keys(dailyStats).filter(d => dailyStats[d].blocks_completed > 0);
-  const streak = calculateStreak(activeDates, tzOffset);
+  const streakInfo = computeStreaks(activeDates);
 
   return NextResponse.json({
     stats: dailyStats,
-    streak,
+    streak: streakInfo.current,
   });
 });

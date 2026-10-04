@@ -21,6 +21,7 @@ export function useYjsStore({
 }: {
   room: string;
   doc: Y.Doc;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   provider: any;
   userInfo: { name: string; color: string };
 }) {
@@ -31,7 +32,7 @@ export function useYjsStore({
     return store;
   });
 
-  const [storeWithStatus, setStoreWithStatus] = useState<any>(null);
+  const [storeWithStatus, setStoreWithStatus] = useState<'loading' | 'ready' | null>(null);
 
   useEffect(() => {
     setStoreWithStatus('loading');

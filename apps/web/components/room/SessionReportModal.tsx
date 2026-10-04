@@ -15,7 +15,7 @@ export function SessionReportModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [report, setReport] = useState<{ status: string; summary_markdown?: string; error?: string } | null>(null);
+  const [report, setReport] = useState<{ status: string; summary?: string; key_concepts?: unknown; action_items?: unknown; error?: string } | null>(null);
 
   useEffect(() => {
     if (!open || !sessionId) return;
@@ -26,7 +26,7 @@ export function SessionReportModal({
     const fetchReport = async () => {
       const { data } = await supabase
         .from('session_reports')
-        .select('status, summary_markdown, error')
+        .select('status, summary, key_concepts, action_items, error')
         .eq('session_id', sessionId)
         .single();
       
@@ -49,7 +49,7 @@ export function SessionReportModal({
           filter: `session_id=eq.${sessionId}`,
         },
         (payload) => {
-          if (active) setReport(payload.new as any);
+          if (active) setReport(payload.new as { status: string; summary?: string; key_concepts?: unknown; action_items?: unknown; error?: string });
         }
       )
       .subscribe();
@@ -61,8 +61,8 @@ export function SessionReportModal({
   }, [open, sessionId]);
 
   const handleDownload = () => {
-    if (!report?.summary_markdown) return;
-    const blob = new Blob([report.summary_markdown], { type: 'text/markdown' });
+    if (!report?.summary) return;
+    const blob = new Blob([report.summary], { type: 'text/markdown' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -97,11 +97,35 @@ export function SessionReportModal({
               <span className="text-xs">{report.error}</span>
             </div>
           ) : (
-            <div className="prose prose-sm prose-invert max-w-none">
-              {/* Note: We would ideally use react-markdown here, but plain <pre> or a simple wrapper works for the prototype */}
-              <pre className="whitespace-pre-wrap font-sans text-sm text-fg">
-                {report.summary_markdown}
-              </pre>
+            <div className="prose prose-sm prose-invert max-w-none space-y-6">
+              <div>
+                <h3 className="text-lg font-medium text-fg">Summary</h3>
+                <p className="text-muted text-sm">{report.summary}</p>
+              </div>
+
+              {Array.isArray(report.key_concepts) && report.key_concepts.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-medium text-fg mb-2">Key Concepts</h3>
+                  <ul className="space-y-2">
+                    {(report.key_concepts as Array<{name: string, definition: string}>).map((concept, i: number) => (
+                      <li key={i} className="text-sm">
+                        <strong className="text-accent">{concept.name}:</strong> <span className="text-muted">{concept.definition}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {Array.isArray(report.action_items) && report.action_items.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-medium text-fg mb-2">Action Items</h3>
+                  <ul className="list-disc pl-4 space-y-1">
+                    {(report.action_items as Array<{text: string}>).map((item, i: number) => (
+                      <li key={i} className="text-sm text-muted">{item.text}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
         </div>

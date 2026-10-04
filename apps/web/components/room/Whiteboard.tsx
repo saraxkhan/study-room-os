@@ -11,6 +11,7 @@ export function Whiteboard({ roomId, profile }: { roomId: string; profile: Profi
   const store = useYjsStore({
     room: roomId,
     doc,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     provider: provider as any, // tldraw bindings use any for provider
     userInfo: { name: profile.display_name, color: profile.color },
   });

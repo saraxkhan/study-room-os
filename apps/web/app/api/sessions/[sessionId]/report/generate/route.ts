@@ -4,6 +4,8 @@ import { route, unauthorized } from '@/lib/api';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GoogleGenAI } from '@google/genai';
 import { serverEnv } from '@/lib/env.server';
+import { ReportSchema, type ReportResult } from '@/lib/ai/schema';
+import { REPORT_PROMPT } from '@/lib/ai/prompts';
 
 export const maxDuration = 60;
 
@@ -26,30 +28,64 @@ export const POST = route<Ctx>(async (req, { params }) => {
 
   try {
     const ai = new GoogleGenAI({ apiKey: serverEnv.GEMINI_API_KEY });
-    const prompt = `
-      You are an AI study assistant. Below are the notes and whiteboard labels from a study session.
-      Please generate a comprehensive, well-structured markdown summary of what was learned.
-      Include key takeaways and action items.
-
-      Notes:
-      ${body.notesText || 'No notes taken.'}
-
-      Whiteboard Labels:
-      ${(body.boardLabels || []).join(', ') || 'None'}
+    const userPrompt = `
+      Inputs:
+      Notes: ${body.notesText || 'No notes taken.'}
+      Whiteboard Labels: ${(body.boardLabels || []).join(', ') || 'None'}
     `;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-    });
+    const generate = async (retryError?: string) => {
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [
+          REPORT_PROMPT,
+          userPrompt,
+          ...(retryError ? [`You previously failed with this validation error. Fix your JSON:\n${retryError}`] : [])
+        ],
+        config: {
+          responseMimeType: 'application/json',
+        }
+      });
+      return response.text;
+    };
 
-    const markdown = response.text;
+    let resultJson = '';
+    let parsed: ReportResult;
+
+    try {
+      resultJson = await generate();
+      const raw = JSON.parse(resultJson.replace(/^```json/m, '').replace(/```$/m, '').trim());
+      parsed = ReportSchema.parse(raw);
+    } catch (err) {
+      console.warn('First AI generation failed validation. Retrying...', err);
+      // Retry once
+      resultJson = await generate((err as Error).message);
+      const raw = JSON.parse(resultJson.replace(/^```json/m, '').replace(/```$/m, '').trim());
+      parsed = ReportSchema.parse(raw);
+    }
+
+    // Insert flashcards
+    if (parsed.flashcards.length > 0) {
+      const { data: sessionData } = await admin.from('sessions').select('room_id').eq('id', sessionId).single();
+      if (sessionData) {
+        const cardsToInsert = parsed.flashcards.map(fc => ({
+          room_id: sessionData.room_id,
+          session_id: sessionId,
+          topic: fc.topic,
+          front: fc.front,
+          back: fc.back,
+        }));
+        await admin.from('flashcards').insert(cardsToInsert);
+      }
+    }
 
     await admin
       .from('session_reports')
       .update({
         status: 'completed',
-        summary_markdown: markdown,
+        summary: parsed.summary,
+        key_concepts: parsed.key_concepts,
+        action_items: parsed.action_items,
         updated_at: new Date().toISOString(),
       })
       .eq('session_id', sessionId);

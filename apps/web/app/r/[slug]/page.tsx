@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
+import type { User } from '@supabase/supabase-js';
 
 export default function JoinGate({ params }: { params: Promise<{ slug: string }> }) {
   const router = useRouter();
@@ -13,7 +13,7 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
   const [resolving, setResolving] = useState(true);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -91,7 +91,7 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
     <div className="flex min-h-dvh flex-col items-center justify-center bg-bg p-4">
       <div className="panel w-full max-w-sm space-y-8 p-8 text-center animate-[fade-up_0.4s_ease-out]">
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">You've been invited</h1>
+          <h1 className="text-2xl font-bold tracking-tight">You&apos;ve been invited</h1>
           <p className="text-sm text-muted">Join the study room to collaborate.</p>
         </div>
 
