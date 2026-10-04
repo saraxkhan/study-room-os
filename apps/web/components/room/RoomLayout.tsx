@@ -8,6 +8,7 @@ import { NotesEditor } from '@/components/room/NotesEditor';
 import { VoicePanel } from '@/components/room/VoicePanel';
 import { Whiteboard } from '@/components/room/Whiteboard';
 import { PresenceList } from '@/components/room/PresenceList';
+import { ActivityHeatmap } from '@/components/room/ActivityHeatmap';
 import { cn } from '@/lib/utils';
 import type { Profile } from '@/lib/supabase/types';
 
@@ -33,8 +34,9 @@ export default function RoomLayout({
           <TimerHud state={timerState} />
         </div>
         
-        <div className="flex-1 overflow-y-auto px-4 pb-4">
+        <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-6">
           <PresenceList roomId={roomId} isFocusing={isFocusing} currentUser={profile} />
+          <ActivityHeatmap roomId={roomId} />
         </div>
 
         <div className="mt-auto border-t border-border/50">
