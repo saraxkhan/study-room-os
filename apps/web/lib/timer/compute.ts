@@ -142,7 +142,7 @@ export function transition(
       }
       return {
         kind: 'update',
-        activity: 'timer_skipped',
+        activity: 'phase_changed',
         completedFocusSeconds: 0,
         next: {
           phase: 'idle',
