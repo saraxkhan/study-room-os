@@ -35,19 +35,31 @@ export const POST = route<Ctx>(async (req, { params }) => {
       Whiteboard Labels: ${(body.boardLabels || []).join(', ') || 'None'}
     `;
 
+    const modelName = (serverEnv as unknown as { AI_MODEL: string }).AI_MODEL || process.env.AI_MODEL;
+    if (!modelName) {
+      throw new Error('AI_MODEL environment variable is not set');
+    }
+
     const generate = async (retryError?: string) => {
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [
-          REPORT_PROMPT,
-          userPrompt,
-          ...(retryError ? [`You previously failed with this validation error. Fix your JSON:\n${retryError}`] : [])
-        ],
-        config: {
-          responseMimeType: 'application/json',
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: [
+            REPORT_PROMPT,
+            userPrompt,
+            ...(retryError ? [`You previously failed with this validation error. Fix your JSON:\n${retryError}`] : [])
+          ],
+          config: {
+            responseMimeType: 'application/json',
+          }
+        });
+        return response.text;
+      } catch (err: any) {
+        if (err?.status === 404 || err?.message?.includes('404') || err?.message?.includes('not found')) {
+          throw new Error('AI Model deprecated or not found (404)');
         }
-      });
-      return response.text;
+        throw err;
+      }
     };
 
     let resultJson: string | undefined = '';
@@ -58,6 +70,9 @@ export const POST = route<Ctx>(async (req, { params }) => {
       const raw = JSON.parse(resultJson!.replace(/^```json/m, '').replace(/```$/m, '').trim());
       parsed = ReportSchema.parse(raw);
     } catch (err) {
+      if ((err as Error).message === 'AI Model deprecated or not found (404)') {
+        throw err;
+      }
       console.warn('First AI generation failed validation. Retrying...', err);
       // Retry once
       resultJson = await generate((err as Error).message);

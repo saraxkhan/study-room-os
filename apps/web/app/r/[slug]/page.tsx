@@ -24,17 +24,13 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
     if (!slug) return;
     const check = async () => {
       try {
-        const res = await fetch('/api/rooms/resolve', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ p_slug: slug }),
-        });
-        const data = await res.json();
-        if (res.ok) {
-          setRoomId(data.id);
-        } else {
-          toast.error(data.error || 'Invalid link');
+        const supabase = createClient();
+        const { data: roomId, error } = await supabase.rpc('resolve_room_slug', { p_slug: slug });
+        if (error || !roomId) {
+          toast.error('Invalid link');
           router.push('/');
+        } else {
+          setRoomId(roomId);
         }
       } catch {
         toast.error('Network error');

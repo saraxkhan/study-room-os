@@ -22,7 +22,7 @@ export function ConsentDialog({
         <DialogHeader>
           <DialogTitle>Enable AI Transcription?</DialogTitle>
           <DialogDescription>
-            This room uses AI to generate study reports and flashcards. If you accept, your microphone audio will be temporarily sent to our servers for transcription. Audio is not permanently stored.
+            This room uses AI to generate study reports and flashcards. If you accept, your microphone audio will be sent to a third-party AI provider (Google Gemini) for transcription and is not stored.
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-3 pt-4">

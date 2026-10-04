@@ -13,6 +13,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { RoomTimerState } from '@/lib/timer/useRoomTimer';
+import { Track } from 'livekit-client';
+import { createClient } from '@/lib/supabase/client';
 
 export function VoicePanel({ roomId, timerState }: { roomId: string; timerState: RoomTimerState }) {
   const [token, setToken] = useState('');
@@ -81,64 +83,95 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
   const sessionId = (timerState.timer as unknown as { session_id?: string })?.session_id;
 
   const isBreak = timerState.timer?.phase === 'break';
+  const micOn = localParticipant.isMicrophoneEnabled;
+
+  const [sessionStart, setSessionStart] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!sessionId) {
+      setSessionStart(null);
+      return;
+    }
+    const fetchSessionStart = async () => {
+      const supabase = createClient();
+      const { data } = await supabase.from('sessions').select('started_at').eq('id', sessionId).single();
+      if (data?.started_at) {
+        setSessionStart(new Date(data.started_at).getTime());
+      }
+    };
+    void fetchSessionStart();
+  }, [sessionId]);
 
   // AI Transcription capture loop
   useEffect(() => {
-    if (!isTranscribing || !sessionId || !isBreak) return;
+    if (!isTranscribing || !sessionId || !isBreak || !micOn) return;
     let active = true;
     let mediaRecorder: MediaRecorder | null = null;
-    let stream: MediaStream | null = null;
+    let interval: ReturnType<typeof setInterval>;
 
-    const startCapture = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (!active) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
+    const trackPub = localParticipant.getTrackPublication(Track.Source.Microphone);
+    const mediaStreamTrack = trackPub?.track?.mediaStreamTrack;
+    
+    if (!mediaStreamTrack || !sessionStart) return;
+    const stream = new MediaStream([mediaStreamTrack]);
 
-        mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
-        
-        mediaRecorder.ondataavailable = async (e) => {
-          if (e.data.size > 0 && active) {
-            const formData = new FormData();
-            formData.append('audio', e.data);
-            try {
-              const res = await fetch(`/api/sessions/${sessionId}/transcribe`, {
-                method: 'POST',
-                body: formData,
-              });
-              const { text } = await res.json();
-              if (text && active) {
-                toast.success(`Transcribed: ${text.substring(0, 50)}...`);
-                // In a full implementation, we'd append this to Yjs notes.
-              }
-            } catch (err) {
-              console.error('Transcription chunk failed', err);
-            }
+    const startRecordingChunk = () => {
+      if (!stream || !active) return;
+      
+      const chunkStart = Date.now();
+      
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') 
+        ? 'audio/webm;codecs=opus' 
+        : 'audio/mp4';
+
+      mediaRecorder = new MediaRecorder(stream, { mimeType });
+      
+      mediaRecorder.ondataavailable = async (e) => {
+        if (e.data.size > 0 && active) {
+          const currentOffset = Math.floor((chunkStart - sessionStart) / 1000);
+          
+          const formData = new FormData();
+          formData.append('audio', e.data);
+          formData.append('offsetSeconds', String(currentOffset));
+          try {
+            await fetch(`/api/sessions/${sessionId}/transcribe`, {
+              method: 'POST',
+              body: formData,
+            });
+          } catch (err) {
+            console.error('Transcription chunk failed', err);
           }
-        };
-
-        // Capture chunks every 10 seconds
-        mediaRecorder.start(10000);
-      } catch (err) {
-        console.error('Microphone capture failed', err);
-        if (active) setIsTranscribing(false);
-      }
+        }
+      };
+      
+      mediaRecorder.start(); // NO TIMESLICE, self-contained decodable file
     };
 
-    void startCapture();
+    const initCapture = () => {
+      if (!active) return;
+      startRecordingChunk();
+
+      interval = setInterval(() => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop(); // Triggers ondataavailable
+        }
+        if (active) {
+          startRecordingChunk(); // Start next 30s chunk
+        }
+      }, 30000);
+    };
+
+    initCapture();
 
     return () => {
       active = false;
+      clearInterval(interval);
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
+        mediaRecorder.stop(); // The in-flight chunk is discarded intentionally or finalized on unmount/mute
       }
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-      }
+      // Note: We do NOT stop the stream tracks because they are managed by LiveKit
     };
-  }, [isTranscribing, sessionId, isBreak]);
+  }, [isTranscribing, sessionId, isBreak, micOn, trackPub, sessionStart]);
 
   // Focus mode force-mute
   useEffect(() => {
@@ -177,8 +210,6 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
     if (isFocusing) return;
     void localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
   };
-
-  const micOn = localParticipant.isMicrophoneEnabled;
 
   return (
     <>

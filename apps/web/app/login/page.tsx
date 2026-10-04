@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { toast } from 'sonner';
 
-export default function LoginPage() {
+import { Suspense } from 'react';
+
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get('next') || '/dashboard';
@@ -52,6 +54,38 @@ export default function LoginPage() {
   };
 
   return (
+    <div className="panel p-6">
+      {sent ? (
+        <div className="text-center space-y-4 py-4">
+          <div className="text-xl">✉️</div>
+          <p className="text-sm text-fg">We sent a magic link to <strong className="text-accent">{email}</strong>.</p>
+          <p className="text-xs text-muted">Click the link in the email to sign in.</p>
+        </div>
+      ) : (
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={loading}
+              required
+            />
+          </div>
+          <Button type="submit" variant="primary" className="w-full" disabled={loading || !email}>
+            {loading ? 'Sending link...' : 'Send Magic Link'}
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-bg p-4">
       <div className="w-full max-w-sm space-y-8 animate-[fade-up_0.4s_ease-out]">
         <div className="space-y-2 text-center">
@@ -59,33 +93,9 @@ export default function LoginPage() {
           <p className="text-sm text-muted">Sign in to your account</p>
         </div>
 
-        <div className="panel p-6">
-          {sent ? (
-            <div className="text-center space-y-4 py-4">
-              <div className="text-xl">✉️</div>
-              <p className="text-sm text-fg">We sent a magic link to <strong className="text-accent">{email}</strong>.</p>
-              <p className="text-xs text-muted">Click the link in the email to sign in.</p>
-            </div>
-          ) : (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={loading}
-                  required
-                />
-              </div>
-              <Button type="submit" variant="primary" className="w-full" disabled={loading || !email}>
-                {loading ? 'Sending link...' : 'Send Magic Link'}
-              </Button>
-            </form>
-          )}
-        </div>
+        <Suspense fallback={<div className="panel p-6 text-center">Loading...</div>}>
+          <LoginForm />
+        </Suspense>
       </div>
     </div>
   );

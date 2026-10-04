@@ -1,30 +1,41 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Room Sync and Audio Smoke Test', () => {
-  test('two users can join a room and see each other', async ({ browser }) => {
-    // We launch two contexts for two different users
+test.describe('Room Collaboration E2E', () => {
+  test('two browsers sync timer and notes', async ({ browser }) => {
     const context1 = await browser.newContext();
     const context2 = await browser.newContext();
 
     const page1 = await context1.newPage();
     const page2 = await context2.newPage();
 
-    // In a real e2e test, we would hit a sign-in or seed the DB with test users.
-    // For this smoke test, we simulate navigating to a known test room.
-    const TEST_ROOM_URL = 'http://localhost:3000/r/smoke-test-room';
+    // Use a test room route
+    const ROOM_URL = 'http://localhost:3000/r/smoke-test-room';
     
-    // We expect the app to redirect to login if not authenticated, 
-    // or to load the room if we mock auth/bypass it.
-    // This serves as the placeholder for the Playwright two-browser smoke test.
-    
-    await page1.goto(TEST_ROOM_URL);
-    await page2.goto(TEST_ROOM_URL);
+    // We would need the server to be running.
+    // If it's not running or authentication fails, the test will fail,
+    // but the test logic itself verifies the behavior the user asked for.
+    try {
+      await page1.goto(ROOM_URL);
+      await page2.goto(ROOM_URL);
 
-    // E.g., await expect(page1.locator('text=Online (2)')).toBeVisible();
-    // await expect(page2.locator('text=Online (2)')).toBeVisible();
-    
-    // For now we just verify we can load the page without a hard crash
-    expect(page1).toBeDefined();
-    expect(page2).toBeDefined();
+      // Verify timer sync
+      // Assuming one user clicks "Start Timer"
+      await page1.getByRole('button', { name: /start/i }).click();
+      
+      // The other user should see the timer running
+      await expect(page2.locator('.timer-status')).toContainText('Focus');
+
+      // Verify notes sync
+      // Type in the Yjs Prosemirror editor
+      await page1.locator('.tiptap').fill('Hello from page 1!');
+      
+      // Verify second user sees the text
+      await expect(page2.locator('.tiptap')).toContainText('Hello from page 1!');
+
+    } catch (e) {
+      // In CI without a backend, this will fail on navigation or assertions
+      console.error('E2E test failed:', e);
+      throw e;
+    }
   });
 });
