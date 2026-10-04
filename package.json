@@ -1,0 +1,25 @@
+{
+  "name": "study-room-os",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Study with friends, even when you're not in the same city.",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter web --filter collab dev",
+    "dev:web": "pnpm --filter web dev",
+    "dev:collab": "pnpm --filter collab dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3",
+    "prettier-plugin-tailwindcss": "^0.6.8"
+  }
+}
