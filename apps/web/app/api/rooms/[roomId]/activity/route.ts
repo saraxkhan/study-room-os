@@ -38,7 +38,7 @@ export const GET = route<Ctx>(async (req, { params }) => {
     
     dailyStats[dateStr].events += 1;
     
-    if (event.type === 'timer_completed') {
+    if (event.type === 'timer_completed' as any) {
       // We assume payload has phase/duration, but if it's missing we just bump blocks
       dailyStats[dateStr].blocks_completed += 1;
       // standard pomodoro is 25m, or read from payload

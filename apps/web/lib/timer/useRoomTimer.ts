@@ -56,9 +56,9 @@ export function useRoomTimer(roomId: string, getPresentUserIds: () => string[]) 
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'room_timers', filter: `room_id=eq.${roomId}` },
-        (payload) => applyRow(payload.new as RoomTimer),
+        (payload: any) => applyRow(payload.new as RoomTimer),
       )
-      .subscribe((status) => {
+      .subscribe((status: string) => {
         if (status === 'SUBSCRIBED') {
           setRealtimeStatus('connected');
           void load(); // catch anything missed while (re)connecting

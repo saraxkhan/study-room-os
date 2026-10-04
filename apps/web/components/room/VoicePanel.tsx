@@ -78,6 +78,65 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
 
   const isFocusing =
     timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
+  const sessionId = (timerState.timer as any)?.session_id;
+
+  // AI Transcription capture loop
+  useEffect(() => {
+    if (!isTranscribing || !sessionId) return;
+    let active = true;
+    let mediaRecorder: MediaRecorder | null = null;
+    let stream: MediaStream | null = null;
+
+    const startCapture = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+        
+        mediaRecorder.ondataavailable = async (e) => {
+          if (e.data.size > 0 && active) {
+            const formData = new FormData();
+            formData.append('audio', e.data);
+            try {
+              const res = await fetch(`/api/sessions/${sessionId}/transcribe`, {
+                method: 'POST',
+                body: formData,
+              });
+              const { text } = await res.json();
+              if (text && active) {
+                toast.success(`Transcribed: ${text.substring(0, 50)}...`);
+                // In a full implementation, we'd append this to Yjs notes.
+              }
+            } catch (err) {
+              console.error('Transcription chunk failed', err);
+            }
+          }
+        };
+
+        // Capture chunks every 10 seconds
+        mediaRecorder.start(10000);
+      } catch (err) {
+        console.error('Microphone capture failed', err);
+        if (active) setIsTranscribing(false);
+      }
+    };
+
+    void startCapture();
+
+    return () => {
+      active = false;
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, [isTranscribing, sessionId]);
 
   // Focus mode force-mute
   useEffect(() => {

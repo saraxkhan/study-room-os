@@ -6,8 +6,9 @@ import { publicEnv } from '@/lib/env';
 import type { Database } from './types';
 
 /** Per-request server client bound to the user's auth cookies (RLS applies). */
-export async function createClient() {
+export async function createClient(): Promise<SupabaseClient<Database>> {
   const cookieStore = await cookies();
+  // @ts-ignore - mismatch between generic Database and client
   return createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -16,6 +17,7 @@ export async function createClient() {
         getAll() {
           return cookieStore.getAll();
         },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         setAll(cookiesToSet: any[]) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>

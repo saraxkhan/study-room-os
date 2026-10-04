@@ -27,7 +27,7 @@ export function CreateRoomDialog() {
     // The `rooms` table has RLS: users can create rooms.
     const { data: room, error: roomError } = await supabase
       .from('rooms')
-      .insert({ name: name.trim() })
+      .insert({ name: name.trim() } as any)
       .select('id')
       .single();
 

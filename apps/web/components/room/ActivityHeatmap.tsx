@@ -46,6 +46,7 @@ export function ActivityHeatmap({ roomId }: { roomId: string }) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     const dateStr = d.toISOString().split('T')[0];
+    if (!dateStr) continue;
     days.push({
       dateStr,
       blocks: data.stats[dateStr]?.blocks_completed || 0,

@@ -47,6 +47,7 @@ export default function StudyPage() {
   const handleGrade = async (grade: number) => {
     if (saving || cards.length === 0) return;
     const currentCard = cards[0];
+    if (!currentCard) return;
     setSaving(true);
     
     try {
@@ -116,6 +117,7 @@ export default function StudyPage() {
   }
 
   const card = cards[0];
+  if (!card) return null;
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-bg p-4">

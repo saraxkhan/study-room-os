@@ -25,7 +25,7 @@ export default async function DashboardPage() {
       )
     `)
     .eq('room_members.user_id', user.id)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false }) as unknown as { data: any[] | null };
 
   return (
     <div className="min-h-dvh bg-bg p-8">

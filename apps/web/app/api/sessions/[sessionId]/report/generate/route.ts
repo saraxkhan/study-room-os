@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { route, unauthorized } from '@/lib/api';
+import { route, parseJson } from '@/lib/api';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GoogleGenAI } from '@google/genai';
 import { serverEnv } from '@/lib/env.server';
@@ -27,7 +27,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
   const body = await parseJson(req, Body);
 
   try {
-    const ai = new GoogleGenAI({ apiKey: serverEnv.GEMINI_API_KEY });
+    const ai = new GoogleGenAI({ apiKey: (serverEnv as any).GEMINI_API_KEY || process.env.GEMINI_API_KEY! });
     const userPrompt = `
       Inputs:
       Notes: ${body.notesText || 'No notes taken.'}
@@ -49,7 +49,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
       return response.text;
     };
 
-    let resultJson = '';
+    let resultJson: string | undefined = '';
     let parsed: ReportResult;
 
     try {
@@ -82,7 +82,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
     await admin
       .from('session_reports')
       .update({
-        status: 'completed',
+        status: 'completed' as any,
         summary: parsed.summary,
         key_concepts: parsed.key_concepts,
         action_items: parsed.action_items,
@@ -95,7 +95,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
     await admin
       .from('session_reports')
       .update({
-        status: 'failed',
+        status: 'failed' as any,
         error: (error as Error).message,
         updated_at: new Date().toISOString(),
       })

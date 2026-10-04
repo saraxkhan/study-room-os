@@ -34,7 +34,7 @@ export function PresenceList({
         }
         setPresences(next);
       })
-      .subscribe(async (status) => {
+      .subscribe(async (status: string) => {
         if (status === 'SUBSCRIBED') {
           await channel.track({ profile: currentUser });
         }
