@@ -172,7 +172,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
       }
       // Note: We do NOT stop the stream tracks because they are managed by LiveKit
     };
-  }, [isTranscribing, sessionId, isBreak, micOn, trackPub, sessionStart]);
+  }, [isTranscribing, sessionId, isBreak, micOn, localParticipant, timerState, sessionStart]);
 
   // Focus mode force-mute
   useEffect(() => {

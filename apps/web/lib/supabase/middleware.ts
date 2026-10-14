@@ -31,10 +31,18 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // IMPORTANT: getUser() revalidates the token with Supabase Auth.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user = null;
+  try {
+    // IMPORTANT: getUser() revalidates the token with Supabase Auth.
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    user = authUser;
+  } catch (error) {
+    // When Supabase is unreachable (e.g. placeholder envs, network outage),
+    // do not crash with a 500 on all pages. Keep user as null so public pages still render.
+    console.warn('[middleware] Supabase unreachable or auth check failed:', error instanceof Error ? error.message : error);
+  }
 
   const { pathname, search } = request.nextUrl;
   if (!user && PROTECTED.some((re) => re.test(pathname))) {

@@ -187,6 +187,7 @@ export type Database = {
       is_room_member: { Args: { rid: string }; Returns: boolean };
       join_room: { Args: { p_slug: string }; Returns: string };
       get_due_cards: { Args: { p_limit?: number }; Returns: DueCard[] };
+      resolve_room_slug: { Args: { p_slug: string }; Returns: string };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

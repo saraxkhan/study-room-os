@@ -28,16 +28,21 @@ export default function StudyPage() {
   // We fetch a batch, review them locally, then fetch next batch.
   const fetchDueCards = useCallback(async () => {
     setLoading(true);
-    const supabase = createClient();
-    const { data, error } = await supabase.rpc('get_due_cards', { p_limit: 20 });
-    
-    if (error) {
-      toast.error('Failed to load cards');
-    } else {
-      setCards(data as Card[]);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc('get_due_cards', { p_limit: 20 });
+      
+      if (error) {
+        toast.error('Failed to load cards');
+      } else {
+        setCards(data as Card[]);
+      }
+    } catch {
+      toast.error('Unable to reach server');
+    } finally {
+      setLoading(false);
+      setFlipped(false);
     }
-    setLoading(false);
-    setFlipped(false);
   }, []);
 
   useEffect(() => {

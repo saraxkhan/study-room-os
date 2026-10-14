@@ -51,8 +51,9 @@ export const POST = route<Ctx>(async (req, { params }) => {
           }
         });
         return response.text;
-      } catch (err: any) {
-        if (err?.status === 404 || err?.message?.includes('404') || err?.message?.includes('not found')) {
+      } catch (err: unknown) {
+        const errorObj = err as { status?: number; message?: string } | undefined;
+        if (errorObj?.status === 404 || errorObj?.message?.includes('404') || errorObj?.message?.includes('not found')) {
           throw new Error('AI Model deprecated or not found (404)');
         }
         throw err;

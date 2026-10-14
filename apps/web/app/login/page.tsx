@@ -21,13 +21,17 @@ function LoginForm() {
   useEffect(() => {
     // If already logged in (not anon), redirect
     const checkUser = async () => {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user && !user.is_anonymous) {
-        router.push(next);
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user && !user.is_anonymous) {
+          router.push(next);
+        }
+      } catch (err) {
+        console.warn('Supabase auth check failed (service may be unreachable):', err);
       }
     };
-    checkUser();
+    void checkUser();
   }, [router, next]);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -35,21 +39,25 @@ function LoginForm() {
     if (!email) return;
     setLoading(true);
     
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-      },
-    });
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: {
+          emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        },
+      });
 
-    setLoading(false);
-
-    if (error) {
-      toast.error(error.message);
-    } else {
-      setSent(true);
-      toast.success('Magic link sent to ' + email);
+      if (error) {
+        toast.error(error.message);
+      } else {
+        setSent(true);
+        toast.success('Magic link sent to ' + email);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to connect to auth service');
+    } finally {
+      setLoading(false);
     }
   };
 
