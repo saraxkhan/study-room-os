@@ -3,8 +3,9 @@ services:
     name: study-room-collab
     runtime: node
     plan: free
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter collab build
-    startCommand: pnpm --filter collab start
+    autoDeploy: true
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter collab build
+    startCommand: node apps/collab/dist/index.js
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
