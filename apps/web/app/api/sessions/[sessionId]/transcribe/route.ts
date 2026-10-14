@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { route } from '@/lib/api';
 import { serverEnv } from '@/lib/env.server';
-import { GoogleGenAI } from '@google/genai';
 import { rateLimit } from '@/lib/rateLimit';
 import { requireMember } from '@/lib/auth/requireMember';
+
+export const maxDuration = 60;
 
 type Ctx = { params: Promise<{ sessionId: string }> };
 
@@ -40,7 +41,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
   // Check membership
   const { user } = await requireMember(session.room_id);
 
-  // Rate limiting (max 10 requests per minute per user per session)
+  // Rate limiting (max 4 requests per minute per user per session)
   const rateLimitKey = `transcribe:${user.id}:${sessionId}`;
   try {
     rateLimit(rateLimitKey, 4, 60 * 1000);
@@ -52,29 +53,29 @@ export const POST = route<Ctx>(async (req, { params }) => {
   }
 
   try {
-    const openaiApiKey = serverEnv.OPENAI_API_KEY;
+    const groqApiKey = serverEnv.GROQ_API_KEY;
     const model = serverEnv.TRANSCRIBE_MODEL;
 
     const ext = audioBlob.type.includes('mp4') ? 'mp4' : 'webm';
     const filename = `audio.${ext}`;
 
-    const openAiFormData = new FormData();
-    openAiFormData.append('file', audioBlob, filename);
-    openAiFormData.append('model', model);
-    openAiFormData.append('response_format', 'json');
+    const groqFormData = new FormData();
+    groqFormData.append('file', audioBlob, filename);
+    groqFormData.append('model', model);
+    groqFormData.append('response_format', 'json');
 
-    const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${openaiApiKey}`,
+        'Authorization': `Bearer ${groqApiKey}`,
       },
-      body: openAiFormData,
+      body: groqFormData,
     });
 
     if (!response.ok) {
       const errorData = await response.text();
-      console.error('OpenAI API Error:', errorData);
-      throw new Error(`OpenAI API Error: ${response.status} ${response.statusText}`);
+      console.error('Groq API Error:', errorData);
+      throw new Error(`Groq API Error: ${response.status} ${response.statusText}`);
     }
 
     const result = await response.json();

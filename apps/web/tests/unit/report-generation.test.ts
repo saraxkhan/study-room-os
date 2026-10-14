@@ -26,8 +26,8 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 vi.mock('@/lib/env.server', () => ({
   serverEnv: {
-    OPENAI_API_KEY: 'test-key',
-    TRANSCRIBE_MODEL: 'whisper-1',
+    GROQ_API_KEY: 'test-key',
+    TRANSCRIBE_MODEL: 'whisper-large-v3-turbo',
     AI_MODEL: 'test-model',
     GEMINI_API_KEY: 'test-gemini'
   }
@@ -46,7 +46,7 @@ describe('Report Generation - Model Not Found', () => {
       body: JSON.stringify({ notesText: 'test' })
     });
 
-    await POST(req as any, { params: Promise.resolve({ sessionId: '123' }) } as any);
+    await POST(req, { params: Promise.resolve({ sessionId: '123' }) });
 
     expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({
       status: 'failed',

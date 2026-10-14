@@ -10,6 +10,6 @@ Currently, rate limiting (e.g. in `apps/web/lib/rateLimit.ts`) is implemented us
 
 To run the application locally with full functionality (including transcription and AI features):
 1. Copy `.env.example` to `apps/web/.env.local`.
-2. Provide valid API keys for `OPENAI_API_KEY` (for Whisper transcription) and `GEMINI_API_KEY` (for flashcard and report generation). 
-3. **Note on Spending Cap**: These AI services are billed by usage. Ensure you set a hard spending cap or billing alert on your OpenAI and Google Cloud (Gemini) accounts to avoid unexpected costs.
-4. Run `pnpm dev` from the `apps/web` folder.
+2. Provide valid API keys for `GROQ_API_KEY` (for Groq Whisper transcription, available on free tier at https://console.groq.com) and `GEMINI_API_KEY` (for flashcard and report generation via Google AI Studio).
+3. **Note on Free Tiers**: Groq offers free tier access for Whisper transcription (`whisper-large-v3-turbo`) and Gemini has a generous free tier for developer accounts.
+4. Run `pnpm dev` from the root or `apps/web` folder.
