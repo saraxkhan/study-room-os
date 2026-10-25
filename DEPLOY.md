@@ -53,7 +53,7 @@ Deploy the Hocuspocus WebSocket collaboration server first so you have its URL f
 5. Expand **Advanced** and set:
    - **Health Check Path:** `/health`
 6. Under **Environment Variables**, add:
-   - `NODE_VERSION` (value: `20`)
+   - `NODE_VERSION` (value: `22`)
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
 7. Click **Create Web Service**.

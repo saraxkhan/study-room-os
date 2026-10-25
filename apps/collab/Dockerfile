@@ -1,5 +1,5 @@
 # Build from the monorepo root:  docker build -f apps/collab/Dockerfile .
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /repo
 RUN corepack enable
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile --filter collab...
 COPY apps/collab apps/collab
 RUN pnpm --filter collab build && pnpm --filter collab deploy --prod /out
 
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /out ./
