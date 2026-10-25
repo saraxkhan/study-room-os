@@ -6,7 +6,6 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 
 export function CreateRoomDialog() {
@@ -18,33 +17,33 @@ export function CreateRoomDialog() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    
+
     setLoading(true);
-    const supabase = createClient();
-    
-    // Server expects user to create via direct insert since they are authed.
-    // However, room creation involves RLS.
-    // The `rooms` table has RLS: users can create rooms.
-    const { data: room, error: roomError } = await supabase
-      .from('rooms')
-      // @ts-expect-error RLS allows this
-      .insert({ name: name.trim() })
-      .select('id')
-      .single();
 
-    if (roomError) {
-      toast.error(roomError.message);
+    try {
+      const res = await fetch('/api/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to create room');
+        setLoading(false);
+        return;
+      }
+
+      toast.success('Room created');
+      setOpen(false);
       setLoading(false);
-      return;
+      setName('');
+      router.push(`/room/${data.id}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Network error creating room');
+      setLoading(false);
     }
-
-    // `room_members` table RLS allows insert if you are the creator or if you use the RPC.
-    // Actually, the trigger `on_room_created` handles making the creator an admin!
-    
-    toast.success('Room created');
-    setOpen(false);
-    setLoading(false);
-    router.push(`/room/${room.id}`);
   };
 
   return (
