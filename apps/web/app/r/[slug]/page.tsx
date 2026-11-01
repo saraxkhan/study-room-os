@@ -11,26 +11,28 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
   const router = useRouter();
   const [slug, setSlug] = useState('');
   const [resolving, setResolving] = useState(true);
-  const [roomId, setRoomId] = useState<string | null>(null);
+  const [validSlug, setValidSlug] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     params.then((p) => setSlug(p.slug));
   }, [params]);
 
+  // Resolve slug to verify it's a real room (resolve_room_slug is granted to anon)
   useEffect(() => {
     if (!slug) return;
     const check = async () => {
       try {
         const supabase = createClient();
-        const { data: roomId, error } = await supabase.rpc('resolve_room_slug', { p_slug: slug });
-        if (error || !roomId) {
-          toast.error('Invalid link');
+        const { data, error } = await supabase.rpc('resolve_room_slug', { p_slug: slug });
+        if (error || !data) {
+          toast.error('Invalid or expired invite link');
           router.push('/');
         } else {
-          setRoomId(roomId);
+          setValidSlug(true);
         }
       } catch {
         toast.error('Network error');
@@ -41,36 +43,68 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
     check();
   }, [slug, router]);
 
+  // Check whether the visitor already has a session
   useEffect(() => {
     const checkAuth = async () => {
       const supabase = createClient();
       const {
-        data: { user },
+        data: { user: u },
       } = await supabase.auth.getUser();
-      setUser(user);
+      setUser(u);
       setAuthChecked(true);
     };
     checkAuth();
   }, []);
 
   const handleJoin = async () => {
-    if (!roomId) return;
+    if (!validSlug || !slug) return;
     setLoading(true);
-    const supabase = createClient();
+    setErrorMsg(null);
 
     try {
+      const supabase = createClient();
+
+      // Step 1: if not signed in, create an anonymous session
       if (!user) {
-        const { error } = await supabase.auth.signInAnonymously();
-        if (error) throw error;
+        const { data: anonData, error: anonError } = await supabase.auth.signInAnonymously();
+        if (anonError) {
+          throw new Error(`Sign-in failed: ${anonError.message}`);
+        }
+        if (!anonData.user) {
+          throw new Error('Anonymous sign-in returned no user');
+        }
+        setUser(anonData.user);
+
+        // Refresh the Next.js server-side session cookies so the middleware
+        // and API routes see the new anonymous session.
+        router.refresh();
+
+        // Give the cookie refresh a moment to settle
+        await new Promise((r) => setTimeout(r, 300));
       }
 
-      // RPC call to `join_room(slug)` adds us to room_members
-      const { error: rpcError } = await supabase.rpc('join_room', { p_slug: slug });
-      if (rpcError) throw rpcError;
+      // Step 2: call the server-side join route which:
+      //   - reads the session from cookies (now valid after refresh)
+      //   - upserts a profiles row (required for anonymous users)
+      //   - calls join_room RPC with the authenticated server client
+      const res = await fetch('/api/rooms/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug }),
+      });
 
-      router.push(`/room/${roomId}`);
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || `Failed to join room (${res.status})`);
+      }
+
+      // Step 3: navigate to the room (replace so back-button doesn't loop)
+      router.replace(`/room/${data.id}`);
     } catch (err) {
-      toast.error((err as Error).message);
+      const msg = err instanceof Error ? err.message : 'Something went wrong';
+      setErrorMsg(msg);
+      toast.error(msg);
       setLoading(false);
     }
   };
@@ -91,9 +125,13 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
           <p className="text-sm text-muted">Join the study room to collaborate.</p>
         </div>
 
+        {errorMsg && (
+          <p className="text-sm text-danger bg-danger-soft rounded-lg px-3 py-2">{errorMsg}</p>
+        )}
+
         <div className="space-y-4">
           <Button variant="primary" className="w-full" size="lg" onClick={handleJoin} disabled={loading}>
-            {loading ? 'Joining...' : user ? 'Join Room' : 'Continue as Guest'}
+            {loading ? 'Joining…' : user ? 'Join Room' : 'Continue as Guest'}
           </Button>
 
           {!user && (
@@ -110,3 +148,4 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
     </div>
   );
 }
+
