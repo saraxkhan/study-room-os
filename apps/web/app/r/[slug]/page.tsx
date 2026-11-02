@@ -52,9 +52,29 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
       } = await supabase.auth.getUser();
       setUser(u);
       setAuthChecked(true);
+
+      // If already signed in and slug is valid, check if already a member
+      if (u && slug) {
+        try {
+          const { data: rid } = await supabase.rpc('resolve_room_slug', { p_slug: slug });
+          if (rid) {
+            const { data: member } = await supabase
+              .from('room_members')
+              .select('role')
+              .eq('room_id', rid)
+              .eq('user_id', u.id)
+              .maybeSingle();
+            if (member) {
+              window.location.assign(`/room/${rid}`);
+            }
+          }
+        } catch {
+          // Fall through to manual join button
+        }
+      }
     };
     checkAuth();
-  }, []);
+  }, [slug]);
 
   const handleJoin = async () => {
     if (!validSlug || !slug) return;
