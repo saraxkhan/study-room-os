@@ -64,7 +64,8 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
     try {
       const supabase = createClient();
 
-      // Step 1: if not signed in, create an anonymous session
+      // Step 1: if not signed in, create an anonymous session.
+      // signInAnonymously sets auth cookies on document.cookie.
       if (!user) {
         const { data: anonData, error: anonError } = await supabase.auth.signInAnonymously();
         if (anonError) {
@@ -74,19 +75,11 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
           throw new Error('Anonymous sign-in returned no user');
         }
         setUser(anonData.user);
-
-        // Refresh the Next.js server-side session cookies so the middleware
-        // and API routes see the new anonymous session.
-        router.refresh();
-
-        // Give the cookie refresh a moment to settle
-        await new Promise((r) => setTimeout(r, 300));
       }
 
-      // Step 2: call the server-side join route which:
-      //   - reads the session from cookies (now valid after refresh)
-      //   - upserts a profiles row (required for anonymous users)
-      //   - calls join_room RPC with the authenticated server client
+      // Step 2: call the server-side join route.
+      // fetch() sends the current document.cookie, so the server sees
+      // the anonymous session even though no middleware refresh has run.
       const res = await fetch('/api/rooms/join', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -99,8 +92,11 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
         throw new Error(data.error || `Failed to join room (${res.status})`);
       }
 
-      // Step 3: navigate to the room (replace so back-button doesn't loop)
-      router.replace(`/room/${data.id}`);
+      // Step 3: full page navigation so the middleware runs a fresh request
+      // with the anonymous session cookie. router.replace / router.push
+      // use soft RSC navigation that can silently fail when the server-side
+      // session cookies are stale.
+      window.location.assign(`/room/${data.id}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Something went wrong';
       setErrorMsg(msg);
