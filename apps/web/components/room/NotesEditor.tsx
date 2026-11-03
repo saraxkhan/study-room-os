@@ -9,14 +9,24 @@ import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Bold, Heading1, Heading2, Heading3, Italic, List, ListTodo, Code } from 'lucide-react';
-import { useYDoc } from '@/lib/yjs/useYDoc';
+import { useYDoc, type YDocStatus } from '@/lib/yjs/useYDoc';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Profile } from '@/lib/supabase/types';
+import type { HocuspocusProvider } from '@hocuspocus/provider';
+import * as Y from 'yjs';
 
-export function NotesEditor({ roomId, profile }: { roomId: string; profile: Profile }) {
-  const { doc, provider, status } = useYDoc(roomId, 'notes');
-
+function NotesEditorInner({
+  doc,
+  provider,
+  status,
+  profile,
+}: {
+  doc: Y.Doc;
+  provider: HocuspocusProvider;
+  status: YDocStatus;
+  profile: Profile;
+}) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ history: false }), // history is handled by Yjs
@@ -41,10 +51,10 @@ export function NotesEditor({ roomId, profile }: { roomId: string; profile: Prof
     }
   }, [editor, provider, profile]);
 
-  if (!editor || !provider) {
+  if (!editor) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted">
-        Connecting to notes...
+        Loading editor...
       </div>
     );
   }
@@ -130,4 +140,18 @@ export function NotesEditor({ roomId, profile }: { roomId: string; profile: Prof
       </div>
     </div>
   );
+}
+
+export function NotesEditor({ roomId, profile }: { roomId: string; profile: Profile }) {
+  const { doc, provider, status } = useYDoc(roomId, 'notes');
+
+  if (!provider) {
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted">
+        Connecting to notes...
+      </div>
+    );
+  }
+
+  return <NotesEditorInner doc={doc} provider={provider} status={status} profile={profile} />;
 }
