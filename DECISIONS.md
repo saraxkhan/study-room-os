@@ -1,0 +1,56 @@
+# DECISIONS.md — Architecture & Technical Decisions
+
+Short ADR-style log of non-obvious decisions, trade-offs, and rejected alternatives.
+
+---
+
+### ADR-001: Single Report Status Vocabulary (`pending` → `processing` → `ready` | `failed`)
+
+- **Date:** 2026-12-05 (Phase A)
+- **Context:** `0001_init.sql` constrains `session_reports.status` to `('pending', 'processing', 'ready', 'failed')`, and `types.ts` defines `ReportStatus` identically. However, `report/generate/route.ts` wrote `'completed'` (with `as unknown as ReportStatus`) and `SessionReportModal.tsx` checked `'completed'`.
+- **Decision:** Standardize strictly on `'ready'` across DB, API, types, and UI; remove `as unknown as` casts.
+- **Alternatives rejected:** Altering the DB check constraint to `'completed'` (unnecessary migration churn and contradicts spec §6.1 & §8.5).
+
+### ADR-002: Await Report Generation in `/end` + Atomic Lock + Member Retry Endpoint
+
+- **Date:** 2026-12-05 (Phase A)
+- **Context:** Previously, `POST /api/sessions/[sessionId]/end` fired an un-awaited self-`fetch` to `/api/sessions/[sessionId]/report/generate` using `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>` over HTTP. On Vercel serverless, un-awaited background `fetch` calls are terminated once the response flushes, and passing the service role key over an HTTP call is unnecessary risk.
+- **Decision:** Extract report generation into server-side `lib/ai/report.ts` (`generateReportForSession`), **await** it directly inside `POST /api/sessions/[sessionId]/end` (`maxDuration = 60`), and use an atomic SQL lock (`UPDATE session_reports SET status = 'processing' WHERE session_id = $1 AND status IN ('pending', 'failed') RETURNING *`). Add `GET /api/sessions/[sessionId]/report` (fetch report + flashcards) and `POST /api/sessions/[sessionId]/report` (member-authenticated retry for `pending`/`failed` reports). Keep `/report/generate` removed or delegated cleanly so no HTTP service-key self-call remains.
+- **Alternatives rejected:** Postgres-backed queue + cron (adds polling latency and Vercel Hobby cron frequency limits; awaiting inside `maxDuration = 60` with map-reduce truncation fits free-tier limits cleanly, and retry handles transient failures).
+
+### ADR-003: Generate Reports for Any Ended Session With Inputs (Transcript, Notes, or Board)
+
+- **Date:** 2026-12-05 (Phase A)
+- **Context:** Previously, `session_reports` was only created when `session.transcription_on === true`, ignoring notes and whiteboard content.
+- **Decision:** Create a `session_reports` row for every ended session. If transcript segments, notes text, and whiteboard labels are all empty, immediately mark `status = 'ready'` with a friendly `"Nothing to summarize — no transcript, notes, or whiteboard content was captured during this session."` summary without calling the LLM. Otherwise, run `generateReportForSession` using all available inputs (including speaker display names, never emails).
+- **Alternatives rejected:** Skipping report creation when transcription is off (breaks spec §8.5 and Phase A task 3).
+
+### ADR-004: Provider-Agnostic `lib/ai/llm.ts` Wrapper (Gemini Default) & Removing Dead SDKs
+
+- **Date:** 2026-12-05 (Phase A)
+- **Context:** `apps/web/package.json` included `@anthropic-ai/sdk` and `openai`, neither of which was used anywhere in the codebase (Gemini is used for reports, Groq REST API for Whisper transcription).
+- **Decision:** Implement `generateJson<T>({ system, user, schema, timeoutMs })` in `lib/ai/llm.ts` using `@google/genai` (with optional OpenAI-compatible/Groq LLM fallback if configured later), strict JSON mode, fence stripping, Zod validation, and **one** repair retry appending the validation error. Remove unused `@anthropic-ai/sdk` and `openai` dependencies from `apps/web/package.json`.
+- **Alternatives rejected:** Keeping unused SDKs (bloats install/lockfile and misleads contributors).
+
+### ADR-005: Graceful Degradation When AI / LiveKit Keys Are Absent
+
+- **Date:** 2026-12-05 (Phase A)
+- **Context:** `env.server.ts` hard-required `GROQ_API_KEY`, `GEMINI_API_KEY`, `TRANSCRIBE_MODEL`, and `AI_MODEL` at import time, crashing the app if AI keys were missing.
+- **Decision:** Make `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `TRANSCRIBE_MODEL` (default `'whisper-large-v3-turbo'`), `AI_MODEL` (default `'gemini-2.5-flash'`), `UPSTASH_REDIS_REST_URL`, and `UPSTASH_REDIS_REST_TOKEN` optional in `env.server.ts`. Routes requiring missing keys return `503 { error: 'Feature not configured' }`. Expose non-secret capability flags via `GET /api/capabilities` (or server props) so UI cleanly disables unconfigured features.
+- **Alternatives rejected:** Hard-crashing at module load (violates $0 graceful-degradation rule).
+
+### ADR-006: Rate Limiter Interface (`MemoryRateLimiter` + `UpstashRateLimiter`)
+
+- **Date:** 2026-12-05 (Phase A)
+- **Context:** `lib/rateLimit.ts` used a process-local `Map`, which does not share state across Vercel serverless invocations.
+- **Decision:** Define an async `RateLimiter` interface (`check(key, limit, windowMs)`) with `MemoryRateLimiter` (dev/tests) and `UpstashRateLimiter` (zero-dependency `fetch` against Upstash Redis REST `/pipeline` endpoint, using sliding-window or fixed-window INCR+PEXPIRE). Automatically select `UpstashRateLimiter` when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set, falling back to `MemoryRateLimiter` otherwise (no extra npm dependency needed).
+- **Alternatives rejected:** Adding `@upstash/ratelimit` + `@upstash/redis` packages (unnecessary when 25 lines of REST `fetch` achieves the exact same atomic INCR+PEXPIRE pipeline).
+
+### ADR-007: Whiteboard Yjs Sync + Canvas Fallback (`NEXT_PUBLIC_WHITEBOARD=fallback`)
+
+- **Date:** 2026-12-05 (Phase A)
+- **Context:** `useYjsStore.ts` had a stubbed no-op `useEffect` (`// omitted full sync implementation for brevity`), meaning tldraw did not sync over Yjs at all. Also, `Whiteboard.tsx` used `provider as any` and had no fallback or error boundary.
+- **Decision:**
+  1. Implement real bidirectional Yjs `Y.Map<TLRecord>` sync + Yjs Awareness cursor/presence sync in `lib/yjs/useYjsStore.ts` (handling origin tagging to avoid echo loops, store `listen` diffs, and `Y.Map` `observe` events).
+  2. Implement `CanvasWhiteboard.tsx` storing strokes/shapes/text in `doc.getArray('canvas-elements')` rendered onto an HTML5 `<canvas>` (pen, eraser, rectangle, text, undo, clear), activated via `NEXT_PUBLIC_WHITEBOARD=fallback` OR when a runtime ErrorBoundary catches a tldraw crash and the user clicks "Switch to Simple Canvas".
+- **Alternatives rejected:** Leaving tldraw unsynced (breaks core collaboration promise).

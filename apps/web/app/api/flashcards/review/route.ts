@@ -8,7 +8,14 @@ import { sm2, type Grade } from '@/lib/srs/sm2';
 
 const Body = z.object({
   cardId: z.string().uuid(),
-  grade: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  grade: z.union([
+    z.literal(0),
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+  ]),
 });
 
 export const POST = route(async (req) => {
@@ -21,10 +28,12 @@ export const POST = route(async (req) => {
         getAll: () => cookieStore.getAll(),
         setAll: () => {},
       },
-    }
+    },
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) throw unauthorized();
 
   const { cardId, grade } = await parseJson(req, Body);

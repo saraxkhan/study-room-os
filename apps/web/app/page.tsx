@@ -4,19 +4,21 @@ import { Button } from '@/components/ui/button';
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-bg text-fg">
+    <div className="bg-bg text-fg flex min-h-dvh flex-col">
       {/* Navigation */}
-      <header className="border-b border-border/40 bg-surface/40 backdrop-blur-md sticky top-0 z-50">
+      <header className="border-border/40 bg-surface/40 sticky top-0 z-50 border-b backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-accent/20 border border-accent/40 flex items-center justify-center font-mono font-bold text-accent">
+            <div className="bg-accent/20 border-accent/40 text-accent flex h-8 w-8 items-center justify-center rounded-lg border font-mono font-bold">
               SR
             </div>
-            <span className="font-bold text-lg tracking-tight">Study Room OS</span>
+            <span className="text-lg font-bold tracking-tight">Study Room OS</span>
           </div>
           <div className="flex items-center gap-3">
             <Link href="/login">
-              <Button variant="ghost" size="sm">Sign In</Button>
+              <Button variant="ghost" size="sm">
+                Sign In
+              </Button>
             </Link>
             <Link href="/dashboard">
               <Button variant="primary" size="sm">
@@ -30,22 +32,22 @@ export default function LandingPage() {
       {/* Hero Section */}
       <main className="flex-1">
         <section className="relative overflow-hidden py-24 sm:py-32">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted mb-8 backdrop-blur-sm bg-surface/50">
-              <span className="h-2 w-2 rounded-full bg-break animate-pulse" />
+          <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
+            <div className="border-border text-muted bg-surface/50 mb-8 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs backdrop-blur-sm">
+              <span className="bg-break h-2 w-2 animate-pulse rounded-full" />
               <span>Virtual study room for college & exam-prep groups</span>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-fg max-w-3xl mx-auto leading-tight">
+            <h1 className="text-fg mx-auto max-w-3xl text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">
               Study with friends, <br />
-              <span className="bg-gradient-to-r from-accent via-cyan to-break bg-clip-text text-transparent">
+              <span className="from-accent via-cyan to-break bg-gradient-to-r bg-clip-text text-transparent">
                 even when you&apos;re not in the same city.
               </span>
             </h1>
 
-            <p className="mt-6 text-lg sm:text-xl text-muted max-w-2xl mx-auto leading-relaxed">
-              Real-time whiteboard, collaborative notes, server-synced Pomodoro timer, 
-              focus mode voice chat, and AI flashcards.
+            <p className="text-muted mx-auto mt-6 max-w-2xl text-lg leading-relaxed sm:text-xl">
+              Real-time whiteboard, collaborative notes, server-synced Pomodoro timer, focus mode
+              voice chat, and AI flashcards.
             </p>
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
@@ -64,71 +66,81 @@ export default function LandingPage() {
         </section>
 
         {/* Feature Grid */}
-        <section className="py-16 border-t border-border/40 bg-surface/20">
+        <section className="border-border/40 bg-surface/20 border-t py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="text-center mb-16">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Everything you need to focus together</h2>
-              <p className="mt-2 text-muted text-sm sm:text-base">Built with real-time CRDTs, server-authoritative state, and low-latency audio.</p>
+            <div className="mb-16 text-center">
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Everything you need to focus together
+              </h2>
+              <p className="text-muted mt-2 text-sm sm:text-base">
+                Built with real-time CRDTs, server-authoritative state, and low-latency audio.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <div className="panel p-6 space-y-3">
-                <div className="h-10 w-10 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className="panel space-y-3 p-6">
+                <div className="bg-accent/10 border-accent/20 text-accent flex h-10 w-10 items-center justify-center rounded-lg border">
                   <Clock className="h-5 w-5" />
                 </div>
-                <h3 className="font-semibold text-lg">Synced Pomodoro Timer</h3>
-                <p className="text-sm text-muted">
-                  Server-authoritative timer synchronized across all participants with clock skew compensation.
+                <h3 className="text-lg font-semibold">Synced Pomodoro Timer</h3>
+                <p className="text-muted text-sm">
+                  Server-authoritative timer synchronized across all participants with clock skew
+                  compensation.
                 </p>
               </div>
 
-              <div className="panel p-6 space-y-3">
-                <div className="h-10 w-10 rounded-lg bg-cyan/10 border border-cyan/20 flex items-center justify-center text-cyan">
+              <div className="panel space-y-3 p-6">
+                <div className="bg-cyan/10 border-cyan/20 text-cyan flex h-10 w-10 items-center justify-center rounded-lg border">
                   <PenTool className="h-5 w-5" />
                 </div>
-                <h3 className="font-semibold text-lg">Shared Whiteboard</h3>
-                <p className="text-sm text-muted">
-                  Interactive real-time canvas powered by tldraw and Yjs for conflict-free visual collaboration.
+                <h3 className="text-lg font-semibold">Shared Whiteboard</h3>
+                <p className="text-muted text-sm">
+                  Interactive real-time canvas powered by tldraw and Yjs for conflict-free visual
+                  collaboration.
                 </p>
               </div>
 
-              <div className="panel p-6 space-y-3">
-                <div className="h-10 w-10 rounded-lg bg-break/10 border border-break/20 flex items-center justify-center text-break">
+              <div className="panel space-y-3 p-6">
+                <div className="bg-break/10 border-break/20 text-break flex h-10 w-10 items-center justify-center rounded-lg border">
                   <FileText className="h-5 w-5" />
                 </div>
-                <h3 className="font-semibold text-lg">Collaborative Notes</h3>
-                <p className="text-sm text-muted">
-                  Rich-text notes editor powered by Tiptap with live multi-user cursors and instant persistence.
+                <h3 className="text-lg font-semibold">Collaborative Notes</h3>
+                <p className="text-muted text-sm">
+                  Rich-text notes editor powered by Tiptap with live multi-user cursors and instant
+                  persistence.
                 </p>
               </div>
 
-              <div className="panel p-6 space-y-3">
-                <div className="h-10 w-10 rounded-lg bg-warn/10 border border-warn/20 flex items-center justify-center text-warn">
+              <div className="panel space-y-3 p-6">
+                <div className="bg-warn/10 border-warn/20 text-warn flex h-10 w-10 items-center justify-center rounded-lg border">
                   <Mic className="h-5 w-5" />
                 </div>
-                <h3 className="font-semibold text-lg">Voice Chat & Focus Mode</h3>
-                <p className="text-sm text-muted">
-                  Low-latency voice chat with an intelligent focus mode that auto-mutes participants during focus blocks.
+                <h3 className="text-lg font-semibold">Voice Chat & Focus Mode</h3>
+                <p className="text-muted text-sm">
+                  Low-latency voice chat with an intelligent focus mode that auto-mutes participants
+                  during focus blocks.
                 </p>
               </div>
 
-              <div className="panel p-6 space-y-3">
-                <div className="h-10 w-10 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+              <div className="panel space-y-3 p-6">
+                <div className="bg-accent/10 border-accent/20 text-accent flex h-10 w-10 items-center justify-center rounded-lg border">
                   <Sparkles className="h-5 w-5" />
                 </div>
-                <h3 className="font-semibold text-lg">AI Session Summaries</h3>
-                <p className="text-sm text-muted">
-                  Consensual audio transcription via Groq Whisper with structured session reports and automatic flashcard extraction.
+                <h3 className="text-lg font-semibold">AI Session Summaries</h3>
+                <p className="text-muted text-sm">
+                  Consensual audio transcription via Groq Whisper with structured session reports
+                  and automatic flashcard extraction.
                 </p>
               </div>
 
-              <div className="panel p-6 space-y-3">
-                <div className="h-10 w-10 rounded-lg bg-danger/10 border border-danger/20 flex items-center justify-center text-danger">
+              <div className="panel space-y-3 p-6">
+                <div className="bg-danger/10 border-danger/20 text-danger flex h-10 w-10 items-center justify-center rounded-lg border">
                   <Brain className="h-5 w-5" />
                 </div>
-                <h3 className="font-semibold text-lg">Spaced Repetition (SM-2)</h3>
-                <p className="text-sm text-muted">
-                  SuperMemo SM-2 algorithm to review generated flashcards with due dates, retention tracking, and heatmaps.
+                <h3 className="text-lg font-semibold">Spaced Repetition (SM-2)</h3>
+                <p className="text-muted text-sm">
+                  SuperMemo SM-2 algorithm to review generated flashcards with due dates, retention
+                  tracking, and heatmaps.
                 </p>
               </div>
             </div>
@@ -137,13 +149,19 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border/40 py-8 bg-surface/30">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
+      <footer className="border-border/40 bg-surface/30 border-t py-8">
+        <div className="text-muted mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs sm:flex-row sm:px-6">
           <p>© {new Date().getFullYear()} Study Room OS. Free tier deployable.</p>
           <div className="flex items-center gap-6">
-            <Link href="/login" className="hover:text-fg transition-colors">Sign In</Link>
-            <Link href="/dashboard" className="hover:text-fg transition-colors">Dashboard</Link>
-            <Link href="/study" className="hover:text-fg transition-colors">Study Cards</Link>
+            <Link href="/login" className="hover:text-fg transition-colors">
+              Sign In
+            </Link>
+            <Link href="/dashboard" className="hover:text-fg transition-colors">
+              Dashboard
+            </Link>
+            <Link href="/study" className="hover:text-fg transition-colors">
+              Study Cards
+            </Link>
           </div>
         </div>
       </footer>

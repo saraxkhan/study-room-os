@@ -41,7 +41,10 @@ export async function updateSession(request: NextRequest) {
   } catch (error) {
     // When Supabase is unreachable (e.g. placeholder envs, network outage),
     // do not crash with a 500 on all pages. Keep user as null so public pages still render.
-    console.warn('[middleware] Supabase unreachable or auth check failed:', error instanceof Error ? error.message : error);
+    console.warn(
+      '[middleware] Supabase unreachable or auth check failed:',
+      error instanceof Error ? error.message : error,
+    );
   }
 
   const { pathname, search } = request.nextUrl;

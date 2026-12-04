@@ -19,7 +19,14 @@ export const metadata: Metadata = {
   description:
     "A virtual study room with a shared whiteboard, live notes, a synced Pomodoro timer, voice chat with focus mode, and AI-generated flashcards. Study with friends, even when you're not in the same city.",
   applicationName: 'Study Room OS',
-  keywords: ['study room', 'pomodoro', 'study group', 'flashcards', 'spaced repetition', 'whiteboard'],
+  keywords: [
+    'study room',
+    'pomodoro',
+    'study group',
+    'flashcards',
+    'spaced repetition',
+    'whiteboard',
+  ],
   openGraph: {
     title: 'Study Room OS',
     description: "Study with friends, even when you're not in the same city.",

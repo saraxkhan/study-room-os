@@ -11,7 +11,7 @@ export function TimerHud({ state }: { state: RoomTimerState }) {
 
   if (!timer) {
     return (
-      <div className="panel flex min-h-[140px] items-center justify-center p-6 text-muted">
+      <div className="panel text-muted flex min-h-[140px] items-center justify-center p-6">
         Loading timer...
       </div>
     );
@@ -27,7 +27,7 @@ export function TimerHud({ state }: { state: RoomTimerState }) {
 
   return (
     <div className="panel relative flex flex-col items-center p-6 pt-7">
-      <div className="absolute top-4 left-4">
+      <div className="absolute left-4 top-4">
         {isIdle ? (
           <Badge>Ready</Badge>
         ) : (
@@ -42,14 +42,22 @@ export function TimerHud({ state }: { state: RoomTimerState }) {
         )}
       </div>
 
-      <div className="absolute top-4 right-4 text-[10.5px] font-medium tracking-wide text-muted">
+      <div className="text-muted absolute right-4 top-4 text-[10.5px] font-medium tracking-wide">
         CYCLE <span className="text-fg">{timer.cycle}</span>
       </div>
 
       <div className="relative mt-2 flex size-36 items-center justify-center">
         {/* Background track */}
         <svg className="absolute inset-0 size-full -rotate-90" viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r={radius} fill="none" stroke="currentColor" strokeWidth="4" className="text-surface-2" />
+          <circle
+            cx="60"
+            cy="60"
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="4"
+            className="text-surface-2"
+          />
           <circle
             cx="60"
             cy="60"
@@ -58,7 +66,10 @@ export function TimerHud({ state }: { state: RoomTimerState }) {
             stroke="currentColor"
             strokeWidth="4"
             strokeLinecap="round"
-            className={cn('transition-all duration-300 ease-linear', isIdle ? 'text-surface-2' : isFocus ? 'text-accent' : 'text-break')}
+            className={cn(
+              'transition-all duration-300 ease-linear',
+              isIdle ? 'text-surface-2' : isFocus ? 'text-accent' : 'text-break',
+            )}
             style={{
               strokeDasharray: circumference,
               strokeDashoffset,
@@ -67,7 +78,7 @@ export function TimerHud({ state }: { state: RoomTimerState }) {
         </svg>
 
         <div className="relative flex flex-col items-center">
-          <span className="font-mono text-3xl font-semibold tracking-tight text-fg">
+          <span className="text-fg font-mono text-3xl font-semibold tracking-tight">
             {formatClock(remaining)}
           </span>
         </div>

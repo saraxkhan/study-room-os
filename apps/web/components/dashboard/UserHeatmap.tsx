@@ -5,15 +5,15 @@ import { cn } from '@/lib/utils';
 import { Flame } from 'lucide-react';
 import { computeStreaks } from '@/lib/streaks';
 
-export function UserHeatmap({ 
-  focusData 
-}: { 
-  focusData: { day: string; focus_seconds: number }[] 
+export function UserHeatmap({
+  focusData,
+}: {
+  focusData: { day: string; focus_seconds: number }[];
 }) {
-  const dataMap = new Map(focusData.map(d => [d.day, d.focus_seconds]));
-  
+  const dataMap = new Map(focusData.map((d) => [d.day, d.focus_seconds]));
+
   // Calculate streaks based on days with >0 focus
-  const activeDates = focusData.filter(d => d.focus_seconds > 0).map(d => d.day);
+  const activeDates = focusData.filter((d) => d.focus_seconds > 0).map((d) => d.day);
   const streakInfo = computeStreaks(activeDates);
 
   // Generate last 182 days grid (26 weeks)
@@ -21,13 +21,13 @@ export function UserHeatmap({
   const today = new Date();
   // Adjust for local timezone for correct "today" definition
   today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
-  
+
   for (let i = 181; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     const dateStr = d.toISOString().split('T')[0];
     if (!dateStr) continue;
-    
+
     days.push({
       dateStr,
       focus_seconds: dataMap.get(dateStr) || 0,
@@ -37,8 +37,8 @@ export function UserHeatmap({
   return (
     <div className="panel p-6">
       <div className="mb-6 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-fg">Activity (Last 26 Weeks)</h3>
-        <div className="flex items-center gap-1.5 text-sm font-medium text-accent">
+        <h3 className="text-fg text-sm font-semibold">Activity (Last 26 Weeks)</h3>
+        <div className="text-accent flex items-center gap-1.5 text-sm font-medium">
           <Flame className="size-4" />
           <span>{streakInfo.current} day streak</span>
         </div>
@@ -56,7 +56,11 @@ export function UserHeatmap({
             return (
               <Tooltip
                 key={day.dateStr}
-                content={minutes > 0 ? `${minutes} focus minutes on ${day.dateStr}` : `No focus time on ${day.dateStr}`}
+                content={
+                  minutes > 0
+                    ? `${minutes} focus minutes on ${day.dateStr}`
+                    : `No focus time on ${day.dateStr}`
+                }
                 side="top"
               >
                 <div className={cn('size-3 rounded-[2px]', tone)} />
@@ -64,13 +68,13 @@ export function UserHeatmap({
             );
           })}
         </div>
-        <div className="flex items-center justify-between text-[10px] text-muted">
+        <div className="text-muted flex items-center justify-between text-[10px]">
           <span>Less</span>
           <div className="flex items-center gap-1">
-            <div className="size-3 rounded-[2px] bg-surface-2" />
-            <div className="size-3 rounded-[2px] bg-accent/30" />
-            <div className="size-3 rounded-[2px] bg-accent/60" />
-            <div className="size-3 rounded-[2px] bg-accent" />
+            <div className="bg-surface-2 size-3 rounded-[2px]" />
+            <div className="bg-accent/30 size-3 rounded-[2px]" />
+            <div className="bg-accent/60 size-3 rounded-[2px]" />
+            <div className="bg-accent size-3 rounded-[2px]" />
           </div>
           <span>More</span>
         </div>

@@ -1,10 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/client';
-import { Download } from 'lucide-react';
+import { Download, RotateCw } from 'lucide-react';
+import { toast } from 'sonner';
+import type { ActionItem, KeyConcept, ReportStatus } from '@/lib/supabase/types';
+
+type ReportView = {
+  status: ReportStatus;
+  summary?: string | null;
+  key_concepts?: KeyConcept[] | unknown;
+  action_items?: ActionItem[] | unknown;
+  error?: string | null;
+};
 
 export function SessionReportModal({
   sessionId,
@@ -15,42 +25,54 @@ export function SessionReportModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [report, setReport] = useState<{ status: string; summary?: string | null; key_concepts?: unknown; action_items?: unknown; error?: string | null } | null>(null);
+  const [report, setReport] = useState<ReportView | null>(null);
+  const [retrying, setRetrying] = useState(false);
+
+  const fetchReport = useCallback(async () => {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from('session_reports')
+      .select('status, summary, key_concepts, action_items, error')
+      .eq('session_id', sessionId)
+      .maybeSingle();
+
+    if (data) {
+      setReport(data as ReportView);
+    }
+  }, [sessionId]);
 
   useEffect(() => {
     if (!open || !sessionId) return;
-    
+
     let active = true;
     const supabase = createClient();
 
-    const fetchReport = async () => {
+    void (async () => {
       const { data } = await supabase
         .from('session_reports')
         .select('status, summary, key_concepts, action_items, error')
         .eq('session_id', sessionId)
-        .single();
-      
+        .maybeSingle();
       if (active && data) {
-        setReport(data);
+        setReport(data as ReportView);
       }
-    };
+    })();
 
-    void fetchReport();
-
-    // Subscribe to updates for this report
     const channel = supabase
       .channel(`report:${sessionId}`)
       .on(
         'postgres_changes',
         {
-          event: 'UPDATE',
+          event: '*',
           schema: 'public',
           table: 'session_reports',
           filter: `session_id=eq.${sessionId}`,
         },
         (payload) => {
-          if (active) setReport(payload.new as { status: string; summary?: string | null; key_concepts?: unknown; action_items?: unknown; error?: string | null });
-        }
+          if (active && payload.new) {
+            setReport(payload.new as ReportView);
+          }
+        },
       )
       .subscribe();
 
@@ -59,6 +81,29 @@ export function SessionReportModal({
       void channel.unsubscribe();
     };
   }, [open, sessionId]);
+
+  const handleRetry = async () => {
+    setRetrying(true);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json.error || 'Failed to retry report generation');
+      } else if (json.report) {
+        setReport(json.report as ReportView);
+        toast.success('Report generated');
+      }
+      await fetchReport();
+    } catch {
+      toast.error('Network error while retrying report');
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   const handleDownload = () => {
     if (!report?.summary) return;
@@ -73,43 +118,50 @@ export function SessionReportModal({
     URL.revokeObjectURL(url);
   };
 
+  const isGenerating = !report || report.status === 'pending' || report.status === 'processing';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
-        <DialogHeader className="shrink-0 flex flex-row items-center justify-between">
+      <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col overflow-hidden">
+        <DialogHeader className="flex shrink-0 flex-row items-center justify-between">
           <DialogTitle>AI Session Report</DialogTitle>
-          {report?.status === 'completed' && (
-            <Button variant="ghost" size="sm" onClick={handleDownload} className="-mr-4">
+          {report?.status === 'ready' && report.summary && (
+            <Button variant="ghost" size="sm" onClick={handleDownload} className="mr-6">
               <Download className="mr-2 size-4" /> Download Markdown
             </Button>
           )}
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto pt-4">
-          {!report || report.status === 'pending' ? (
-            <div className="flex h-32 flex-col items-center justify-center gap-4 text-muted">
-              <div className="size-6 animate-spin rounded-full border-2 border-accent border-r-transparent" />
+          {isGenerating ? (
+            <div className="text-muted flex h-32 flex-col items-center justify-center gap-4">
+              <div className="border-accent size-6 animate-spin rounded-full border-2 border-r-transparent" />
               <span>Generating AI summary...</span>
             </div>
           ) : report.status === 'failed' ? (
-            <div className="flex h-32 flex-col items-center justify-center gap-2 text-warn">
-              <span>Failed to generate report.</span>
-              <span className="text-xs">{report.error}</span>
+            <div className="flex h-40 flex-col items-center justify-center gap-3 text-center">
+              <span className="text-warn text-sm font-medium">Failed to generate report.</span>
+              {report.error && <span className="text-muted max-w-md text-xs">{report.error}</span>}
+              <Button variant="outline" size="sm" onClick={handleRetry} disabled={retrying}>
+                <RotateCw className="mr-2 size-3.5" />
+                {retrying ? 'Retrying...' : 'Retry Generation'}
+              </Button>
             </div>
           ) : (
             <div className="prose prose-sm prose-invert max-w-none space-y-6">
               <div>
-                <h3 className="text-lg font-medium text-fg">Summary</h3>
+                <h3 className="text-fg text-lg font-medium">Summary</h3>
                 <p className="text-muted text-sm">{report.summary}</p>
               </div>
 
               {Array.isArray(report.key_concepts) && report.key_concepts.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-medium text-fg mb-2">Key Concepts</h3>
+                  <h3 className="text-fg mb-2 text-lg font-medium">Key Concepts</h3>
                   <ul className="space-y-2">
-                    {(report.key_concepts as Array<{name: string, definition: string}>).map((concept, i: number) => (
+                    {(report.key_concepts as KeyConcept[]).map((concept, i: number) => (
                       <li key={i} className="text-sm">
-                        <strong className="text-accent">{concept.name}:</strong> <span className="text-muted">{concept.definition}</span>
+                        <strong className="text-accent">{concept.name}:</strong>{' '}
+                        <span className="text-muted">{concept.definition}</span>
                       </li>
                     ))}
                   </ul>
@@ -118,10 +170,12 @@ export function SessionReportModal({
 
               {Array.isArray(report.action_items) && report.action_items.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-medium text-fg mb-2">Action Items</h3>
-                  <ul className="list-disc pl-4 space-y-1">
-                    {(report.action_items as Array<{text: string}>).map((item, i: number) => (
-                      <li key={i} className="text-sm text-muted">{item.text}</li>
+                  <h3 className="text-fg mb-2 text-lg font-medium">Action Items</h3>
+                  <ul className="list-disc space-y-1 pl-4">
+                    {(report.action_items as ActionItem[]).map((item, i: number) => (
+                      <li key={i} className="text-muted text-sm">
+                        {item.text}
+                      </li>
                     ))}
                   </ul>
                 </div>

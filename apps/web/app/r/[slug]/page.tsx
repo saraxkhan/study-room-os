@@ -127,26 +127,32 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
 
   if (resolving || !authChecked) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-bg">
-        <div className="animate-pulse text-muted">Checking link...</div>
+      <div className="bg-bg flex min-h-dvh items-center justify-center">
+        <div className="text-muted animate-pulse">Checking link...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-bg p-4">
-      <div className="panel w-full max-w-sm space-y-8 p-8 text-center animate-[fade-up_0.4s_ease-out]">
+    <div className="bg-bg flex min-h-dvh flex-col items-center justify-center p-4">
+      <div className="panel w-full max-w-sm animate-[fade-up_0.4s_ease-out] space-y-8 p-8 text-center">
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight">You&apos;ve been invited</h1>
-          <p className="text-sm text-muted">Join the study room to collaborate.</p>
+          <p className="text-muted text-sm">Join the study room to collaborate.</p>
         </div>
 
         {errorMsg && (
-          <p className="text-sm text-danger bg-danger-soft rounded-lg px-3 py-2">{errorMsg}</p>
+          <p className="text-danger bg-danger-soft rounded-lg px-3 py-2 text-sm">{errorMsg}</p>
         )}
 
         <div className="space-y-4">
-          <Button variant="primary" className="w-full" size="lg" onClick={handleJoin} disabled={loading}>
+          <Button
+            variant="primary"
+            className="w-full"
+            size="lg"
+            onClick={handleJoin}
+            disabled={loading}
+          >
             {loading ? 'Joining…' : user ? 'Join Room' : 'Continue as Guest'}
           </Button>
 
@@ -164,4 +170,3 @@ export default function JoinGate({ params }: { params: Promise<{ slug: string }>
     </div>
   );
 }
-

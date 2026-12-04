@@ -53,7 +53,7 @@ function NotesEditorInner({
 
   if (!editor) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted">
+      <div className="text-muted flex h-full items-center justify-center text-sm">
         Loading editor...
       </div>
     );
@@ -88,7 +88,7 @@ function NotesEditorInner({
         >
           <Heading3 className="size-4" />
         </Button>
-        <div className="mx-2 h-4 w-px bg-border" />
+        <div className="bg-border mx-2 h-4 w-px" />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -113,7 +113,7 @@ function NotesEditorInner({
         >
           <Code className="size-4" />
         </Button>
-        <div className="mx-2 h-4 w-px bg-border" />
+        <div className="bg-border mx-2 h-4 w-px" />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -132,7 +132,7 @@ function NotesEditorInner({
         </Button>
         <div className="flex-1" />
         {status !== 'connected' && (
-          <span className="text-[11px] font-medium text-warn">Reconnecting...</span>
+          <span className="text-warn text-[11px] font-medium">Reconnecting...</span>
         )}
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-8">
@@ -147,7 +147,7 @@ export function NotesEditor({ roomId, profile }: { roomId: string; profile: Prof
 
   if (!provider) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted">
+      <div className="text-muted flex h-full items-center justify-center text-sm">
         Connecting to notes...
       </div>
     );

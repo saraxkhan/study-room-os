@@ -45,11 +45,7 @@ export type TransitionResult =
       /** set when a focus phase finished and should be credited */
       completedFocusSeconds: number;
       activity:
-        | 'timer_started'
-        | 'timer_paused'
-        | 'timer_resumed'
-        | 'timer_skipped'
-        | 'phase_changed';
+        'timer_started' | 'timer_paused' | 'timer_resumed' | 'timer_skipped' | 'phase_changed';
     };
 
 const MIN_CREDIT_SECONDS = 60;
@@ -182,6 +178,9 @@ export function transition(
     }
   }
 }
-export function computeCaptureOffset(chunkStartServerTimeMs: number, sessionStartMs: number): number {
+export function computeCaptureOffset(
+  chunkStartServerTimeMs: number,
+  sessionStartMs: number,
+): number {
   return Math.floor((chunkStartServerTimeMs - sessionStartMs) / 1000);
 }

@@ -7,7 +7,7 @@ describe('ReportSchema', () => {
       summary: 'Test summary',
       key_concepts: [{ name: 'A', definition: 'B', related: [] }],
       action_items: [{ text: 'Do something' }],
-      flashcards: []
+      flashcards: [],
     };
     const parsed = ReportSchema.parse(raw);
     expect(parsed.summary).toBe('Test summary');
@@ -25,7 +25,10 @@ describe('ReportSchema', () => {
       "flashcards": []
     }
     \`\`\``;
-    const stripped = fenced.replace(/^```json/m, '').replace(/```$/m, '').trim();
+    const stripped = fenced
+      .replace(/^```json/m, '')
+      .replace(/```$/m, '')
+      .trim();
     const parsed = ReportSchema.parse(JSON.parse(stripped));
     expect(parsed.summary).toBe('Fenced');
   });
@@ -40,7 +43,7 @@ describe('ReportSchema', () => {
   it('validates retry logic by rejecting first and accepting corrected', () => {
     const malformed = {
       summary: 'Bad',
-      key_concepts: 'not an array' // wrong type
+      key_concepts: 'not an array', // wrong type
     };
     expect(() => ReportSchema.parse(malformed)).toThrow();
 
@@ -48,7 +51,7 @@ describe('ReportSchema', () => {
       summary: 'Fixed',
       key_concepts: [],
       action_items: [],
-      flashcards: []
+      flashcards: [],
     };
     expect(() => ReportSchema.parse(corrected)).not.toThrow();
   });

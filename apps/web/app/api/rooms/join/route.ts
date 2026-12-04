@@ -19,7 +19,7 @@ export const POST = route(async (req) => {
   const body = await parseJson(req, Body);
 
   // Rate limit: 20 join attempts per minute per user
-  rateLimit(`join_room:${user.id}`, 20, 60_000);
+  await rateLimit(`join_room:${user.id}`, 20, 60_000);
 
   // Ensure a profiles row exists (anonymous users won't have one yet)
   const admin = createAdminClient();
@@ -28,10 +28,12 @@ export const POST = route(async (req) => {
     (user.email ? user.email.split('@')[0] : undefined) ??
     'Guest';
 
-  await admin.from('profiles').upsert(
-    { id: user.id, display_name: displayName },
-    { onConflict: 'id', ignoreDuplicates: true },
-  );
+  await admin
+    .from('profiles')
+    .upsert(
+      { id: user.id, display_name: displayName },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
 
   // Call join_room RPC with the user's server client (RLS applies)
   const { data: roomId, error } = await supabase.rpc('join_room', {

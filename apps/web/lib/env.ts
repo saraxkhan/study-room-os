@@ -10,6 +10,7 @@ const publicSchema = z.object({
   NEXT_PUBLIC_COLLAB_WS_URL: z.string().url().default('ws://localhost:1234'),
   NEXT_PUBLIC_LIVEKIT_URL: z.string().url().optional(),
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
+  NEXT_PUBLIC_WHITEBOARD: z.enum(['tldraw', 'fallback']).default('tldraw'),
 });
 
 function format(error: z.ZodError, scope: string) {
@@ -17,12 +18,15 @@ function format(error: z.ZodError, scope: string) {
   return `[env] Invalid ${scope} environment variables:\n${lines}\nCopy .env.example to apps/web/.env.local and fill it in.`;
 }
 
+const empty = (v: string | undefined) => (v && v.trim() !== '' ? v : undefined);
+
 const parsed = publicSchema.safeParse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  NEXT_PUBLIC_COLLAB_WS_URL: process.env.NEXT_PUBLIC_COLLAB_WS_URL || undefined,
-  NEXT_PUBLIC_LIVEKIT_URL: process.env.NEXT_PUBLIC_LIVEKIT_URL || undefined,
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
+  NEXT_PUBLIC_COLLAB_WS_URL: empty(process.env.NEXT_PUBLIC_COLLAB_WS_URL),
+  NEXT_PUBLIC_LIVEKIT_URL: empty(process.env.NEXT_PUBLIC_LIVEKIT_URL),
+  NEXT_PUBLIC_APP_URL: empty(process.env.NEXT_PUBLIC_APP_URL),
+  NEXT_PUBLIC_WHITEBOARD: empty(process.env.NEXT_PUBLIC_WHITEBOARD),
 });
 
 if (!parsed.success) {

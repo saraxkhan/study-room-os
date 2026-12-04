@@ -31,7 +31,7 @@ export default function StudyPage() {
     try {
       const supabase = createClient();
       const { data, error } = await supabase.rpc('get_due_cards', { p_limit: 20 });
-      
+
       if (error) {
         toast.error('Failed to load cards');
       } else {
@@ -54,7 +54,7 @@ export default function StudyPage() {
     const currentCard = cards[0];
     if (!currentCard) return;
     setSaving(true);
-    
+
     try {
       const res = await fetch('/api/flashcards/review', {
         method: 'POST',
@@ -62,11 +62,11 @@ export default function StudyPage() {
         body: JSON.stringify({ cardId: currentCard.card_id, grade }),
       });
       if (!res.ok) throw new Error('Failed to review');
-      
+
       // Remove reviewed card
-      setCards(prev => prev.slice(1));
+      setCards((prev) => prev.slice(1));
       setFlipped(false);
-      
+
       // If we finished the local batch, fetch more
       if (cards.length === 1) {
         await fetchDueCards();
@@ -82,8 +82,12 @@ export default function StudyPage() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't trigger if inside an input
-      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
-      
+      if (
+        document.activeElement?.tagName === 'INPUT' ||
+        document.activeElement?.tagName === 'TEXTAREA'
+      )
+        return;
+
       if (!flipped && e.code === 'Space') {
         e.preventDefault();
         setFlipped(true);
@@ -104,7 +108,7 @@ export default function StudyPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-bg">
+      <div className="bg-bg flex min-h-dvh items-center justify-center">
         <div className="text-muted">Loading cards...</div>
       </div>
     );
@@ -112,9 +116,9 @@ export default function StudyPage() {
 
   if (cards.length === 0) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-bg p-4 text-center">
-        <div className="text-4xl mb-4">🎉</div>
-        <h1 className="text-2xl font-bold text-fg mb-2">You&apos;re all caught up!</h1>
+      <div className="bg-bg flex min-h-dvh flex-col items-center justify-center p-4 text-center">
+        <div className="mb-4 text-4xl">🎉</div>
+        <h1 className="text-fg mb-2 text-2xl font-bold">You&apos;re all caught up!</h1>
         <p className="text-muted mb-8">No more cards due right now.</p>
         <Button onClick={() => router.push('/dashboard')}>Back to Dashboard</Button>
       </div>
@@ -125,47 +129,55 @@ export default function StudyPage() {
   if (!card) return null;
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-bg p-4">
-      <div className="mb-8 text-sm text-muted font-medium">
+    <div className="bg-bg flex min-h-dvh flex-col items-center justify-center p-4">
+      <div className="text-muted mb-8 text-sm font-medium">
         {cards.length} {cards.length === 1 ? 'card' : 'cards'} in this batch
       </div>
 
-      <div 
-        className="panel w-full max-w-2xl min-h-[300px] flex flex-col cursor-pointer transition-all hover:border-accent/30"
+      <div
+        className="panel hover:border-accent/30 flex min-h-[300px] w-full max-w-2xl cursor-pointer flex-col transition-all"
         onClick={() => !flipped && setFlipped(true)}
       >
         {/* Front */}
-        <div className="flex-1 p-10 flex flex-col items-center justify-center text-center">
-          {card.topic && <div className="text-xs font-semibold uppercase tracking-wider text-accent mb-4">{card.topic}</div>}
-          <div className="text-2xl font-medium text-fg">{card.front}</div>
+        <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
+          {card.topic && (
+            <div className="text-accent mb-4 text-xs font-semibold uppercase tracking-wider">
+              {card.topic}
+            </div>
+          )}
+          <div className="text-fg text-2xl font-medium">{card.front}</div>
         </div>
 
         {/* Divider */}
-        {flipped && <div className="h-px bg-border/50 mx-10" />}
+        {flipped && <div className="bg-border/50 mx-10 h-px" />}
 
         {/* Back */}
         {flipped && (
-          <div className="flex-1 p-10 flex flex-col items-center justify-center text-center animate-[fade-in_0.2s_ease-out]">
-            <div className="text-xl text-fg/90">{card.back}</div>
+          <div className="flex flex-1 animate-[fade-in_0.2s_ease-out] flex-col items-center justify-center p-10 text-center">
+            <div className="text-fg/90 text-xl">{card.back}</div>
           </div>
         )}
       </div>
 
-      <div className="mt-8 h-16 flex items-center justify-center">
+      <div className="mt-8 flex h-16 items-center justify-center">
         {!flipped ? (
-          <Button size="lg" onClick={() => setFlipped(true)} className="w-48 shadow-[var(--shadow-glow)]">
+          <Button
+            size="lg"
+            onClick={() => setFlipped(true)}
+            className="w-48 shadow-[var(--shadow-glow)]"
+          >
             Show Answer <span className="ml-2 text-xs opacity-60">Space</span>
           </Button>
         ) : (
-          <div className="flex items-center gap-3 animate-[fade-up_0.2s_ease-out]">
+          <div className="flex animate-[fade-up_0.2s_ease-out] items-center gap-3">
             {GRADE_BUTTONS.map((btn) => {
               const preview = previewInterval(card, btn.grade);
               return (
-                <Button 
-                  key={btn.key} 
-                  variant="outline" 
+                <Button
+                  key={btn.key}
+                  variant="outline"
                   size="lg"
-                  className="w-24 flex flex-col gap-1 py-6"
+                  className="flex w-24 flex-col gap-1 py-6"
                   onClick={(e) => {
                     e.stopPropagation();
                     void handleGrade(btn.grade);
@@ -173,7 +185,7 @@ export default function StudyPage() {
                   disabled={saving}
                 >
                   <span className="font-semibold">{btn.label}</span>
-                  <div className="flex items-center gap-2 text-[10px] text-muted opacity-80">
+                  <div className="text-muted flex items-center gap-2 text-[10px] opacity-80">
                     <span>{preview}</span>
                     <span>({btn.key})</span>
                   </div>

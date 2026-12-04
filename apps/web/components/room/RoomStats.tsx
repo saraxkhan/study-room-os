@@ -25,32 +25,37 @@ export function RoomStats({ roomId }: { roomId: string }) {
       }
     };
     void fetchActivity();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [roomId]);
 
   if (!data) {
     return (
-      <div className="panel flex h-24 items-center justify-center text-sm text-muted">
+      <div className="panel text-muted flex h-24 items-center justify-center text-sm">
         Loading stats...
       </div>
     );
   }
 
-  const totalBlocks = Object.values(data.stats).reduce((acc, curr) => acc + curr.blocks_completed, 0);
+  const totalBlocks = Object.values(data.stats).reduce(
+    (acc, curr) => acc + curr.blocks_completed,
+    0,
+  );
 
   return (
-    <div className="panel p-4 space-y-2">
-      <h3 className="text-sm font-semibold text-fg">Room Stats</h3>
+    <div className="panel space-y-2 p-4">
+      <h3 className="text-fg text-sm font-semibold">Room Stats</h3>
       <div className="flex justify-between text-sm">
         <span className="text-muted">Current Streak</span>
-        <div className="flex items-center gap-1 font-medium text-accent">
+        <div className="text-accent flex items-center gap-1 font-medium">
           <Flame className="size-4" />
           <span>{data.streak} days</span>
         </div>
       </div>
       <div className="flex justify-between text-sm">
         <span className="text-muted">Total Focus Blocks</span>
-        <span className="font-medium text-fg">{totalBlocks}</span>
+        <span className="text-fg font-medium">{totalBlocks}</span>
       </div>
     </div>
   );

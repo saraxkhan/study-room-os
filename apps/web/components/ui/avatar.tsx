@@ -19,7 +19,7 @@ export function Avatar({
     <span
       title={name}
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-[#0a0a0f] ring-2 ring-bg select-none',
+        'ring-bg relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold text-[#0a0a0f] ring-2',
         speaking && 'animate-pulse-ring',
         className,
       )}
@@ -27,7 +27,9 @@ export function Avatar({
         width: size,
         height: size,
         fontSize: Math.max(10, size * 0.38),
-        background: src ? undefined : `linear-gradient(135deg, ${color}, color-mix(in oklab, ${color} 55%, white))`,
+        background: src
+          ? undefined
+          : `linear-gradient(135deg, ${color}, color-mix(in oklab, ${color} 55%, white))`,
       }}
     >
       {src ? (

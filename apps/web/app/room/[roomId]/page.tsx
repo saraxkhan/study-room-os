@@ -33,7 +33,11 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
     }
   }
 
-  let { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  let { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
 
   if (!profile) {
     const admin = createAdminClient();
@@ -42,12 +46,18 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
       (user.email ? user.email.split('@')[0] : undefined) ??
       'Guest';
 
-    await admin.from('profiles').upsert(
-      { id: user.id, display_name: displayName },
-      { onConflict: 'id', ignoreDuplicates: true },
-    );
+    await admin
+      .from('profiles')
+      .upsert(
+        { id: user.id, display_name: displayName },
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
 
-    const { data: retryProfile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+    const { data: retryProfile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .single();
     profile = retryProfile;
   }
 
@@ -55,4 +65,3 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
 
   return <RoomLayout roomId={roomId} profile={profile} />;
 }
-

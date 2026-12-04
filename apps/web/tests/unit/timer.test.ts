@@ -12,7 +12,7 @@ describe('computeCaptureOffset', () => {
   it('computes offset correctly with skewed clock', () => {
     const sessionStart = 100000;
     const chunkStartServerTime = 105000;
-    
+
     // The client's clock might be skewed, but we pass the resolved server time
     // which has already been offset.
     expect(computeCaptureOffset(chunkStartServerTime, sessionStart)).toBe(5);

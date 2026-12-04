@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { route } from '@/lib/api';
 import { serverEnv } from '@/lib/env.server';
 import { rateLimit } from '@/lib/rateLimit';
-import { requireMember } from '@/lib/auth/requireMember';
+import { requireSessionMember } from '@/lib/auth/requireMember';
 
 export const maxDuration = 60;
 
@@ -10,7 +10,11 @@ type Ctx = { params: Promise<{ sessionId: string }> };
 
 export const POST = route<Ctx>(async (req, { params }) => {
   const { sessionId } = await params;
-  
+
+  if (!serverEnv.GROQ_API_KEY) {
+    return NextResponse.json({ error: 'Transcription feature not configured' }, { status: 503 });
+  }
+
   const formData = await req.formData();
   const audioBlob = formData.get('audio') as Blob | null;
 
@@ -22,79 +26,60 @@ export const POST = route<Ctx>(async (req, { params }) => {
     return NextResponse.json({ error: 'Audio exceeds 5 MB limit' }, { status: 413 });
   }
 
-  // We don't know roomId here directly from URL, but session belongs to a room.
-  // We need an admin client to fetch the session safely before doing RLS.
-  // Actually, we can just use the user's client, since RLS on sessions requires them to be members.
-  // Wait, let's just do it securely using admin client to get roomId, then check membership.
-  // Even better: since we are in a route handler, we should fetch session via admin to get room_id
-  const { createAdminClient } = await import('@/lib/supabase/admin');
-  const admin = createAdminClient();
-  const { data: session } = await admin.from('sessions').select('room_id, transcription_on').eq('id', sessionId).single();
-  
-  if (!session) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  const { user, admin, session } = await requireSessionMember(sessionId);
+
+  if (session.ended_at) {
+    return NextResponse.json({ error: 'Session has already ended' }, { status: 400 });
   }
   if (!session.transcription_on) {
-    return NextResponse.json({ error: 'Transcription not enabled for this session' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'Transcription not enabled for this session' },
+      { status: 403 },
+    );
   }
-
-  // Check membership
-  const { user } = await requireMember(session.room_id);
 
   // Rate limiting (max 4 requests per minute per user per session)
-  const rateLimitKey = `transcribe:${user.id}:${sessionId}`;
-  try {
-    rateLimit(rateLimitKey, 4, 60 * 1000);
-  } catch (err: unknown) {
-    if ((err as { status?: number })?.status === 429) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
-    }
-    throw err;
+  await rateLimit(`transcribe:${user.id}:${sessionId}`, 4, 60 * 1000);
+
+  const groqApiKey = serverEnv.GROQ_API_KEY;
+  const model = serverEnv.TRANSCRIBE_MODEL;
+
+  const ext = audioBlob.type.includes('mp4') ? 'mp4' : 'webm';
+  const filename = `audio.${ext}`;
+
+  const groqFormData = new FormData();
+  groqFormData.append('file', audioBlob, filename);
+  groqFormData.append('model', model);
+  groqFormData.append('response_format', 'json');
+
+  const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${groqApiKey}`,
+    },
+    body: groqFormData,
+  });
+
+  if (!response.ok) {
+    console.error('Groq API Error:', response.status, response.statusText);
+    return NextResponse.json({ error: 'Transcription provider error' }, { status: 502 });
   }
 
-  try {
-    const groqApiKey = serverEnv.GROQ_API_KEY;
-    const model = serverEnv.TRANSCRIBE_MODEL;
+  const result = (await response.json()) as { text?: string };
+  const text = result.text?.trim() || '';
 
-    const ext = audioBlob.type.includes('mp4') ? 'mp4' : 'webm';
-    const filename = `audio.${ext}`;
-
-    const groqFormData = new FormData();
-    groqFormData.append('file', audioBlob, filename);
-    groqFormData.append('model', model);
-    groqFormData.append('response_format', 'json');
-
-    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${groqApiKey}`,
-      },
-      body: groqFormData,
+  if (text && text.length >= 3) {
+    const rawOffset = Number.parseInt((formData.get('offsetSeconds') as string) || '0', 10);
+    const offsetSeconds = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+    const { error: insertErr } = await admin.from('transcript_segments').insert({
+      session_id: sessionId,
+      room_id: session.room_id,
+      speaker_id: user.id,
+      text,
+      offset_seconds: offsetSeconds,
     });
-
-    if (!response.ok) {
-      const errorData = await response.text();
-      console.error('Groq API Error:', errorData);
-      throw new Error(`Groq API Error: ${response.status} ${response.statusText}`);
-    }
-
-    const result = await response.json();
-    const text = result.text?.trim() || '';
-
-    if (text && text.length >= 3) {
-      const offsetSeconds = parseInt(formData.get('offsetSeconds') as string || '0', 10);
-      await admin.from('transcript_segments').insert({
-        session_id: sessionId,
-        room_id: session.room_id,
-        speaker_id: user.id,
-        text,
-        offset_seconds: offsetSeconds,
-      });
-    }
-
-    return NextResponse.json({ text });
-  } catch (error) {
-    console.error('Transcription failed:', error);
-    return NextResponse.json({ error: 'Transcription failed' }, { status: 500 });
+    if (insertErr) throw insertErr;
   }
+
+  return NextResponse.json({ text });
 });

@@ -11,13 +11,14 @@ const Body = z.object({
 });
 
 export const POST = route(async (req) => {
-  const { user, admin } = await requireMember((await parseJson(req, Body)).roomId);
-  
+  const { roomId } = await parseJson(req, Body);
+  const { user, admin } = await requireMember(roomId);
+
   if (!serverEnv.LIVEKIT_API_KEY || !serverEnv.LIVEKIT_API_SECRET) {
-    return NextResponse.json({ error: 'LiveKit is not configured' }, { status: 503 });
+    return NextResponse.json({ error: 'Feature not configured' }, { status: 503 });
   }
 
-  rateLimit(`livekit:${user.id}`, 5, 60_000);
+  await rateLimit(`livekit:${user.id}`, 5, 60_000);
 
   const { data: profile } = await admin
     .from('profiles')
@@ -30,8 +31,6 @@ export const POST = route(async (req) => {
     name: profile?.display_name || 'Student',
     ttl: '2h',
   });
-
-  const { roomId } = await parseJson(req, Body);
 
   at.addGrant({
     room: roomId,

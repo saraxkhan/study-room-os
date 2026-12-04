@@ -14,16 +14,19 @@ type RoomRow = {
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user || user.is_anonymous) {
     redirect('/login');
   }
 
   // Get user's rooms
-  const { data: rooms } = await supabase
+  const { data: rooms } = (await supabase
     .from('rooms')
-    .select(`
+    .select(
+      `
       id,
       name,
       slug,
@@ -32,9 +35,10 @@ export default async function DashboardPage() {
         role,
         joined_at
       )
-    `)
+    `,
+    )
     .eq('room_members.user_id', user.id)
-    .order('created_at', { ascending: false }) as unknown as { data: RoomRow[] | null };
+    .order('created_at', { ascending: false })) as unknown as { data: RoomRow[] | null };
 
   // Fetch user's focus logs for the heatmap
   const { data: focusData } = await supabase
@@ -43,11 +47,11 @@ export default async function DashboardPage() {
     .eq('user_id', user.id);
 
   return (
-    <div className="min-h-dvh bg-bg p-8">
+    <div className="bg-bg min-h-dvh p-8">
       <div className="mx-auto max-w-5xl space-y-8">
         <header className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-fg">Dashboard</h1>
+            <h1 className="text-fg text-3xl font-bold tracking-tight">Dashboard</h1>
             <p className="text-muted">Manage your study rooms and track your progress.</p>
           </div>
           <CreateRoomDialog />
@@ -56,14 +60,14 @@ export default async function DashboardPage() {
         <UserHeatmap focusData={focusData || []} />
 
         {rooms && rooms.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {rooms.map((room) => (
               <Link key={room.id} href={`/room/${room.id}`}>
-                <div className="panel p-6 hover:border-accent/50 transition-colors cursor-pointer group">
-                  <h3 className="font-semibold text-lg text-fg group-hover:text-accent transition-colors">
+                <div className="panel hover:border-accent/50 group cursor-pointer p-6 transition-colors">
+                  <h3 className="text-fg group-hover:text-accent text-lg font-semibold transition-colors">
                     {room.name}
                   </h3>
-                  <div className="mt-4 flex justify-between items-center text-sm text-muted">
+                  <div className="text-muted mt-4 flex items-center justify-between text-sm">
                     <span>Role: {room.room_members[0]?.role}</span>
                     <span className="font-mono text-xs">/r/{room.slug}</span>
                   </div>
@@ -72,9 +76,11 @@ export default async function DashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="panel p-12 text-center flex flex-col items-center justify-center border-dashed border-2">
-            <h3 className="text-lg font-medium text-fg mb-2">No rooms yet</h3>
-            <p className="text-muted text-sm max-w-sm">Create a study room to get started and invite your peers to collaborate.</p>
+          <div className="panel flex flex-col items-center justify-center border-2 border-dashed p-12 text-center">
+            <h3 className="text-fg mb-2 text-lg font-medium">No rooms yet</h3>
+            <p className="text-muted max-w-sm text-sm">
+              Create a study room to get started and invite your peers to collaborate.
+            </p>
           </div>
         )}
       </div>

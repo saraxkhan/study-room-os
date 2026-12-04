@@ -22,15 +22,17 @@ export function ConsentDialog({
         <DialogHeader>
           <DialogTitle>Enable AI Transcription?</DialogTitle>
           <DialogDescription>
-            This room uses AI to generate study reports and flashcards. If you accept, your microphone audio will be sent to a third-party AI provider (Google Gemini) for transcription and is not stored.
+            This session transcribes break-time discussion to generate study notes and flashcards.
+            If you allow, your microphone audio is sent in memory to our transcription provider
+            (Groq Whisper) and is never stored. Declining sends zero audio.
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-3 pt-4">
           <Button variant="ghost" onClick={onDecline}>
-            Decline
+            Join without transcription
           </Button>
           <Button variant="primary" onClick={onAccept}>
-            Accept & Join
+            Allow
           </Button>
         </div>
       </DialogContent>

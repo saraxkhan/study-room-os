@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJson, route } from '@/lib/api';
 import { requireSessionMember } from '@/lib/auth/requireMember';
+import { generateReportForSession } from '@/lib/ai/report';
 
-// Spec requires `export const maxDuration = 60` for AI calls
 export const maxDuration = 60;
 
 const Body = z.object({
-  notesText: z.string().optional(),
-  boardLabels: z.array(z.string()).optional(),
+  notesText: z.string().max(100_000).optional(),
+  boardLabels: z.array(z.string().max(500)).max(500).optional(),
 });
 
 type Ctx = { params: Promise<{ sessionId: string }> };
@@ -22,11 +22,18 @@ export const POST = route<Ctx>(async (req, { params }) => {
     return NextResponse.json({ error: 'Session already ended' }, { status: 400 });
   }
 
-  const { error } = await admin
+  // Atomic end check to avoid duplicate end events under concurrent requests.
+  const { data: ended, error } = await admin
     .from('sessions')
     .update({ ended_at: new Date().toISOString() })
-    .eq('id', sessionId);
+    .eq('id', sessionId)
+    .is('ended_at', null)
+    .select('id')
+    .maybeSingle();
   if (error) throw error;
+  if (!ended) {
+    return NextResponse.json({ error: 'Session already ended' }, { status: 400 });
+  }
 
   await admin.from('activity_events').insert({
     room_id: session.room_id,
@@ -36,27 +43,19 @@ export const POST = route<Ctx>(async (req, { params }) => {
     payload: {},
   });
 
-  // If transcription was on, trigger AI report generation in the background.
-  if (session.transcription_on) {
-    await admin.from('session_reports').insert({
-      session_id: sessionId,
-      room_id: session.room_id,
-      status: 'pending',
-    });
+  // Await report generation directly inside /end (no self-fetch with service key).
+  // Runs for every ended session; if inputs are empty, creates a ready empty-state report.
+  const reportResult = await generateReportForSession(admin, sessionId, body);
 
-    // In a real production app, we would enqueue a job here (e.g. Inngest / Trigger.dev).
-    // For Vercel serverless, we'll kick it off in the background (not awaited).
-    // The client polls / subscribes to `session_reports`.
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    fetch(`${appUrl}/api/sessions/${sessionId}/report/generate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-      },
-      body: JSON.stringify(body),
-    }).catch(console.error);
-  }
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    reportStatus:
+      reportResult.outcome === 'ready'
+        ? 'ready'
+        : reportResult.outcome === 'failed'
+          ? 'failed'
+          : reportResult.outcome === 'conflict'
+            ? (reportResult.report?.status ?? 'processing')
+            : 'pending',
+  });
 });

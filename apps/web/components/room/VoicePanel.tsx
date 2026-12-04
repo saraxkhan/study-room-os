@@ -20,11 +20,25 @@ import { createClient } from '@/lib/supabase/client';
 export function VoicePanel({ roomId, timerState }: { roomId: string; timerState: RoomTimerState }) {
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
+  const [transcriptionEnabled, setTranscriptionEnabled] = useState(true);
 
   useEffect(() => {
     let active = true;
-    const fetchToken = async () => {
+    const init = async () => {
       try {
+        const capRes = await fetch('/api/capabilities');
+        if (capRes.ok) {
+          const caps = (await capRes.json()) as {
+            voice?: boolean;
+            transcription?: boolean;
+          };
+          if (active) setTranscriptionEnabled(Boolean(caps.transcription));
+          if (!caps.voice) {
+            if (active) setError('Voice is not configured');
+            return;
+          }
+        }
+
         const res = await fetch('/api/livekit/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -37,7 +51,7 @@ export function VoicePanel({ roomId, timerState }: { roomId: string; timerState:
         if (active) setError((err as Error).message);
       }
     };
-    void fetchToken();
+    void init();
     return () => {
       active = false;
     };
@@ -45,13 +59,13 @@ export function VoicePanel({ roomId, timerState }: { roomId: string; timerState:
 
   if (error) {
     return (
-      <div className="p-4 text-center text-sm text-warn">
-        Voice disabled: {error === 'LiveKit is not configured' ? 'API keys missing' : error}
+      <div className="text-muted p-4 text-center text-sm">
+        Voice unavailable: {error === 'Feature not configured' ? 'LiveKit keys missing' : error}
       </div>
     );
   }
   if (!token) {
-    return <div className="p-4 text-center text-sm text-muted">Connecting voice...</div>;
+    return <div className="text-muted p-4 text-center text-sm">Connecting voice...</div>;
   }
 
   return (
@@ -63,14 +77,20 @@ export function VoicePanel({ roomId, timerState }: { roomId: string; timerState:
       video={false}
     >
       <RoomAudioRenderer />
-      <VoiceControls timerState={timerState} />
+      <VoiceControls timerState={timerState} transcriptionEnabled={transcriptionEnabled} />
     </LiveKitRoom>
   );
 }
 
 import { ConsentDialog } from './ConsentDialog';
 
-function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
+function VoiceControls({
+  timerState,
+  transcriptionEnabled,
+}: {
+  timerState: RoomTimerState;
+  transcriptionEnabled: boolean;
+}) {
   const { localParticipant } = useLocalParticipant();
   const isSpeaking = useIsSpeaking(localParticipant);
   const state = useConnectionState();
@@ -79,8 +99,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
   const [consented, setConsented] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
 
-  const isFocusing =
-    timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
+  const isFocusing = timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
   const sessionId = (timerState.timer as unknown as { session_id?: string })?.session_id;
 
   const isBreak = timerState.timer?.phase === 'break';
@@ -95,7 +114,11 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
     }
     const fetchSessionStart = async () => {
       const supabase = createClient();
-      const { data } = await supabase.from('sessions').select('started_at').eq('id', sessionId).single();
+      const { data } = await supabase
+        .from('sessions')
+        .select('started_at')
+        .eq('id', sessionId)
+        .single();
       if (data?.started_at) {
         setSessionStart(new Date(data.started_at).getTime());
       }
@@ -112,25 +135,25 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
 
     const trackPub = localParticipant.getTrackPublication(Track.Source.Microphone);
     const mediaStreamTrack = trackPub?.track?.mediaStreamTrack;
-    
+
     if (!mediaStreamTrack || !sessionStart) return;
     const stream = new MediaStream([mediaStreamTrack]);
 
     const startRecordingChunk = () => {
       if (!stream || !active) return;
-      
+
       const thisChunkStart = timerState.serverNow();
-      
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') 
-        ? 'audio/webm;codecs=opus' 
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
         : 'audio/mp4';
 
       mediaRecorder = new MediaRecorder(stream, { mimeType });
-      
+
       mediaRecorder.ondataavailable = async (e) => {
         if (e.data.size > 0 && active) {
           const currentOffset = computeCaptureOffset(thisChunkStart, sessionStart);
-          
+
           const formData = new FormData();
           formData.append('audio', e.data);
           formData.append('offsetSeconds', String(currentOffset));
@@ -144,7 +167,7 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
           }
         }
       };
-      
+
       mediaRecorder.start(); // NO TIMESLICE, self-contained decodable file
     };
 
@@ -214,13 +237,21 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
 
   return (
     <>
-      <ConsentDialog open={consentOpen} onAccept={handleAcceptConsent} onDecline={handleDeclineConsent} />
+      <ConsentDialog
+        open={consentOpen}
+        onAccept={handleAcceptConsent}
+        onDecline={handleDeclineConsent}
+      />
       <div className="flex flex-col gap-2 p-4">
         <div className="flex items-center justify-between">
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-fg">Voice Chat</span>
-            <div className="flex gap-2 items-center">
-              <Badge tone={state === 'connected' ? 'success' : 'neutral'} dot pulse={state === 'connected'}>
+            <span className="text-fg text-sm font-medium">Voice Chat</span>
+            <div className="flex items-center gap-2">
+              <Badge
+                tone={state === 'connected' ? 'success' : 'neutral'}
+                dot
+                pulse={state === 'connected'}
+              >
                 {state}
               </Badge>
               {isTranscribing && (
@@ -233,11 +264,29 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
 
           <div className="flex items-center gap-2">
             {isTranscribing ? (
-              <Button variant="ghost" size="sm" onClick={handleStopTranscription} className="text-xs text-muted hover:text-warn">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleStopTranscription}
+                className="text-muted hover:text-warn text-xs"
+              >
                 Stop AI
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" onClick={handleStartTranscription} disabled={!sessionId} className="text-xs text-muted hover:text-accent">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleStartTranscription}
+                disabled={!sessionId || !transcriptionEnabled}
+                title={
+                  !transcriptionEnabled
+                    ? 'Transcription is not configured on this server'
+                    : !sessionId
+                      ? 'Start a study session first'
+                      : 'Start break-only AI transcription'
+                }
+                className="text-muted hover:text-accent text-xs"
+              >
                 Start AI
               </Button>
             )}
@@ -247,7 +296,9 @@ function VoiceControls({ timerState }: { timerState: RoomTimerState }) {
               onClick={toggleMic}
               disabled={isFocusing}
               title={isFocusing ? 'Muted during focus block' : micOn ? 'Mute mic' : 'Unmute mic'}
-              className={micOn && !isFocusing && isSpeaking ? 'shadow-[var(--shadow-glow-cyan)]' : ''}
+              className={
+                micOn && !isFocusing && isSpeaking ? 'shadow-[var(--shadow-glow-cyan)]' : ''
+              }
             >
               {micOn ? <Mic /> : <MicOff />}
             </Button>

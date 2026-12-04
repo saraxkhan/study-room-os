@@ -1,15 +1,41 @@
 # Study Room OS
 
-## Rate Limiting Note
+**Study with friends, even when you're not in the same city.**
 
-Currently, rate limiting (e.g. in `apps/web/lib/rateLimit.ts`) is implemented using an in-memory `Map`. 
+A collaborative virtual study room built as a `$0` free-tier-deployable pnpm monorepo (`apps/web`, `apps/collab`, `supabase/`).
 
-**Limitation:** This in-memory approach is completely fine for a v1 running on a single instance or a persistent process. However, if deployed to a serverless environment (where memory is lost between invocations) or horizontally scaled across multiple instances, the rate limits will not be shared and will effectively reset or be bypassed. For robust multi-instance scaling, this should be migrated to a Redis-based rate limiter (e.g., Upstash).
+## Quick Start (Local Development)
 
-## Run locally with real keys
+1. **Install dependencies** (requires Node `>= 22` and `pnpm@9`):
+   ```bash
+   pnpm install
+   ```
+2. **Configure environment variables**:
+   - Copy `.env.example` to `apps/web/.env.local` and fill in your Supabase URL, anon key, and service role key.
+   - Copy `.env.example` (or the `apps/collab` vars: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `COLLAB_PORT=1234`) to `apps/collab/.env`.
+   - **Optional keys** (`GEMINI_API_KEY`, `GROQ_API_KEY`, `LIVEKIT_*`, `UPSTASH_REDIS_REST_*`): the app boots cleanly without them; voice and AI endpoints return `503` and degrade gracefully in the UI.
+3. **Apply database migrations**:
+   - Run the files in `supabase/migrations/` in order (or paste `supabase/ALL_MIGRATIONS.sql` into the Supabase SQL Editor).
+   - Enable **Email** and **Anonymous** sign-ins in Supabase Auth → Providers.
+4. **Run web + collab servers**:
+   ```bash
+   pnpm dev
+   ```
 
-To run the application locally with full functionality (including transcription and AI features):
-1. Copy `.env.example` to `apps/web/.env.local`.
-2. Provide valid API keys for `GROQ_API_KEY` (for Groq Whisper transcription, available on free tier at https://console.groq.com) and `GEMINI_API_KEY` (for flashcard and report generation via Google AI Studio).
-3. **Note on Free Tiers**: Groq offers free tier access for Whisper transcription (`whisper-large-v3-turbo`) and Gemini has a generous free tier for developer accounts.
-4. Run `pnpm dev` from the root or `apps/web` folder.
+## Scripts
+
+- `pnpm typecheck` — TypeScript strict check across `apps/web` and `apps/collab`
+- `pnpm lint` — ESLint across workspaces
+- `pnpm format:check` / `pnpm format` — Prettier formatting check/write
+- `pnpm security:check` — verifies `SUPABASE_SERVICE_ROLE_KEY` and `admin.ts` are never referenced in client components
+- `pnpm test` — Vitest unit tests (and RLS integration tests when `SUPABASE_TEST_URL` is configured)
+- `pnpm build` — Production build for `apps/collab` and `apps/web`
+
+## Known Limitations (Current)
+
+- **Focus-mode mute is client-enforced:** LiveKit participants are muted via client SDK during running focus blocks.
+- **Render Free collab server cold starts:** Free-tier WebSocket instances sleep after ~15 minutes of inactivity (~50s wake-up).
+- **Transcription privacy:** Opt-in per session with per-participant consent; audio is transcribed in memory via Groq Whisper during break phases and never persisted.
+- **Rate limiting:** Uses Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set; otherwise falls back to an in-memory sliding-window limiter (single-instance only).
+
+See [`DEPLOY.md`](./DEPLOY.md) for deployment instructions and [`SECURITY.md`](./SECURITY.md) for the security model.

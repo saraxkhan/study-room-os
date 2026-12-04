@@ -17,7 +17,7 @@ export const POST = route(async (req) => {
   const body = await parseJson(req, Body);
 
   // Rate limit: 10 room creations per minute per user
-  rateLimit(`create_room:${user.id}`, 10, 60_000);
+  await rateLimit(`create_room:${user.id}`, 10, 60_000);
 
   // Ensure profiles row exists for this user (upsert id + display_name via admin client if missing)
   const admin = createAdminClient();

@@ -4,18 +4,19 @@ import { formatEnvError } from './env';
 
 /**
  * Server-only env. Importing this from a client component fails the build
- * thanks to `server-only`. AI / LiveKit keys are optional so the app can run
- * with those features disabled (routes return 503 with a clear message).
+ * thanks to `server-only`. AI, LiveKit, and Upstash keys are optional so the
+ * app boots and degrades gracefully (routes return 503 when unconfigured).
  */
 const serverSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
-  LIVEKIT_API_KEY: z.string().optional(),
-  LIVEKIT_API_SECRET: z.string().optional(),
-  GROQ_API_KEY: z.string().min(1),
-  GEMINI_API_KEY: z.string().min(1),
-  TRANSCRIBE_MODEL: z.string().min(1),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  AI_MODEL: z.string().min(1),
+  LIVEKIT_API_KEY: z.string().min(1).optional(),
+  LIVEKIT_API_SECRET: z.string().min(1).optional(),
+  GROQ_API_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  TRANSCRIBE_MODEL: z.string().min(1).default('whisper-large-v3-turbo'),
+  AI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
+  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
 });
 
 const empty = (v: string | undefined) => (v && v.trim() !== '' ? v : undefined);
@@ -27,8 +28,9 @@ const parsed = serverSchema.safeParse({
   GROQ_API_KEY: empty(process.env.GROQ_API_KEY),
   GEMINI_API_KEY: empty(process.env.GEMINI_API_KEY),
   TRANSCRIBE_MODEL: empty(process.env.TRANSCRIBE_MODEL),
-  ANTHROPIC_API_KEY: empty(process.env.ANTHROPIC_API_KEY),
   AI_MODEL: empty(process.env.AI_MODEL),
+  UPSTASH_REDIS_REST_URL: empty(process.env.UPSTASH_REDIS_REST_URL),
+  UPSTASH_REDIS_REST_TOKEN: empty(process.env.UPSTASH_REDIS_REST_TOKEN),
 });
 
 if (!parsed.success) {
@@ -36,3 +38,15 @@ if (!parsed.success) {
 }
 
 export const serverEnv = parsed.data;
+
+export function getCapabilities() {
+  return {
+    voice: Boolean(
+      serverEnv.LIVEKIT_API_KEY &&
+      serverEnv.LIVEKIT_API_SECRET &&
+      empty(process.env.NEXT_PUBLIC_LIVEKIT_URL),
+    ),
+    transcription: Boolean(serverEnv.GROQ_API_KEY),
+    reports: Boolean(serverEnv.GEMINI_API_KEY),
+  };
+}

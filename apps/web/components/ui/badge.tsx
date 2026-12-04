@@ -23,7 +23,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[10.5px] tracking-[0.1em] uppercase',
+        'inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[10.5px] uppercase tracking-[0.1em]',
         tones[tone],
         className,
       )}
@@ -46,7 +46,7 @@ export function Kbd({ className, ...props }: React.HTMLAttributes<HTMLElement>) 
   return (
     <kbd
       className={cn(
-        'inline-flex h-5 min-w-5 items-center justify-center rounded border border-border-strong bg-surface-2 px-1 font-mono text-[10px] text-muted',
+        'border-border-strong bg-surface-2 text-muted inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-mono text-[10px]',
         className,
       )}
       {...props}

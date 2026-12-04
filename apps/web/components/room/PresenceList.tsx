@@ -51,19 +51,25 @@ export function PresenceList({
 
   return (
     <div className="space-y-4 pt-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Online ({users.length})</h3>
+      <h3 className="text-muted text-xs font-semibold uppercase tracking-wider">
+        Online ({users.length})
+      </h3>
       <div className="space-y-3">
         {users.map((u) => (
           <div key={u.id} className="flex items-center gap-3">
             <div className="relative">
               <Avatar src={u.avatar_url} name={u.display_name} size={32} color={u.color} />
-              <div className="absolute -bottom-1 -right-1 rounded-full border-2 border-surface bg-bg p-0.5 text-muted">
+              <div className="border-surface bg-bg text-muted absolute -bottom-1 -right-1 rounded-full border-2 p-0.5">
                 {/* Normally we'd sync this with LiveKit speaking state, simplifying for UI */}
-                {isFocusing ? <MicOff className="size-2.5 text-warn" /> : <Mic className="size-2.5" />}
+                {isFocusing ? (
+                  <MicOff className="text-warn size-2.5" />
+                ) : (
+                  <Mic className="size-2.5" />
+                )}
               </div>
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium text-fg">
+              <span className="text-fg truncate text-sm font-medium">
                 {u.display_name} {u.id === currentUser.id && '(You)'}
               </span>
             </div>

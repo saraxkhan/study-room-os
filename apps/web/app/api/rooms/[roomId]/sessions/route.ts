@@ -16,9 +16,16 @@ export const POST = route<Ctx>(async (req, { params }) => {
 
   // Check room policy if transcription is requested.
   if (transcription) {
-    const { data: room } = await admin.from('rooms').select('transcription_allowed').eq('id', roomId).single();
+    const { data: room } = await admin
+      .from('rooms')
+      .select('transcription_allowed')
+      .eq('id', roomId)
+      .single();
     if (!room?.transcription_allowed) {
-      return NextResponse.json({ error: 'Transcription is not allowed in this room' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'Transcription is not allowed in this room' },
+        { status: 403 },
+      );
     }
   }
 
@@ -35,7 +42,10 @@ export const POST = route<Ctx>(async (req, { params }) => {
 
   if (error) {
     if (error.code === '23505') {
-      return NextResponse.json({ error: 'A session is already active in this room' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'A session is already active in this room' },
+        { status: 400 },
+      );
     }
     throw error;
   }
