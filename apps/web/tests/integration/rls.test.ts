@@ -314,4 +314,64 @@ describe.skipIf(!isDbAvailable)('RLS Integration (All Tables)', () => {
       .eq('user_id', userBId);
     expect(bLeaveErr).toBeNull();
   });
+
+  it('enforces Phase C visibility, blocking, friends presence, and room_messages RLS', async () => {
+    // Create a private room owned by A
+    const { data: privRoom } = await clientA
+      .from('rooms')
+      .insert({ name: 'Private Room', owner_id: userAId, visibility: 'private' })
+      .select('*')
+      .single();
+
+    // Non-invited user B cannot join private room
+    const { error: privErr } = await clientB.rpc('join_room', { p_slug: privRoom!.slug });
+    expect(privErr).not.toBeNull();
+
+    // Create a friends-only room owned by A
+    const { data: friendsRoom } = await clientA
+      .from('rooms')
+      .insert({ name: 'Friends Room', owner_id: userAId, visibility: 'friends' })
+      .select('*')
+      .single();
+
+    // Non-friend user B cannot join friends-only room
+    const { error: nonFriendErr } = await clientB.rpc('join_room', { p_slug: friendsRoom!.slug });
+    expect(nonFriendErr).not.toBeNull();
+
+    // Non-member B cannot read or insert room_messages in A's room
+    const { data: msgsDenied } = await clientB
+      .from('room_messages')
+      .select('*')
+      .eq('room_id', roomId);
+    expect(msgsDenied).toEqual([]);
+
+    const { error: msgInsertErr } = await clientB
+      .from('room_messages')
+      .insert({ room_id: roomId, user_id: userBId, body: 'intruder' });
+    expect(msgInsertErr).not.toBeNull();
+
+    // Blocking hides presence & blocks join_room even on link rooms
+    await admin.from('friendships').insert({
+      requester_id: userAId,
+      addressee_id: userBId,
+      status: 'blocked',
+    });
+    const { error: blockedJoinErr } = await clientB.rpc('join_room', { p_slug: roomSlug });
+    expect(blockedJoinErr).not.toBeNull();
+
+    const { data: presHidden } = await clientB
+      .from('user_presence')
+      .select('*')
+      .eq('user_id', userAId);
+    expect(presHidden).toEqual([]);
+
+    // Cleanup extra rooms & friendship
+    await admin
+      .from('friendships')
+      .delete()
+      .eq('requester_id', userAId)
+      .eq('addressee_id', userBId);
+    if (privRoom) await admin.from('rooms').delete().eq('id', privRoom.id);
+    if (friendsRoom) await admin.from('rooms').delete().eq('id', friendsRoom.id);
+  });
 });

@@ -35,6 +35,7 @@ export function useRoomPresence({
   const supabase = createClient();
   const [members, setMembers] = useState<RoomPresenceMember[]>([]);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [reactions, setReactions] = useState<Record<string, string>>({});
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const joinedAtRef = useRef(new Date().toISOString());
   const activeSessionRef = useRef(activeSessionId);
@@ -82,25 +83,43 @@ export function useRoomPresence({
       setMembers(list);
     };
 
-    channel.on('presence', { event: 'sync' }, syncMembers).subscribe(async (subStatus) => {
-      if (!active) return;
-      if (subStatus === 'SUBSCRIBED') {
-        setRealtimeConnected(true);
-        await channel.track(currentPayloadRef.current);
-        // Emit joined activity event once per mount
-        void fetch('/api/activity', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomId,
-            type: 'joined',
-            sessionId: activeSessionRef.current ?? undefined,
-          }),
-        }).catch(() => {});
-      } else if (subStatus === 'CLOSED' || subStatus === 'CHANNEL_ERROR') {
-        setRealtimeConnected(false);
-      }
-    });
+    channel
+      .on('presence', { event: 'sync' }, syncMembers)
+      .on('broadcast', { event: 'reaction' }, ({ payload }) => {
+        const p = payload as { userId?: string; emoji?: string } | undefined;
+        if (!active || !p?.userId || !p?.emoji) return;
+        const uid = p.userId;
+        const emoji = p.emoji;
+        setReactions((prev) => ({ ...prev, [uid]: emoji }));
+        setTimeout(() => {
+          if (!active) return;
+          setReactions((prev) => {
+            if (prev[uid] !== emoji) return prev;
+            const next = { ...prev };
+            delete next[uid];
+            return next;
+          });
+        }, 4000);
+      })
+      .subscribe(async (subStatus) => {
+        if (!active) return;
+        if (subStatus === 'SUBSCRIBED') {
+          setRealtimeConnected(true);
+          await channel.track(currentPayloadRef.current);
+          // Emit joined activity event once per mount
+          void fetch('/api/activity', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomId,
+              type: 'joined',
+              sessionId: activeSessionRef.current ?? undefined,
+            }),
+          }).catch(() => {});
+        } else if (subStatus === 'CLOSED' || subStatus === 'CHANNEL_ERROR') {
+          setRealtimeConnected(false);
+        }
+      });
 
     const emitLeft = () => {
       try {
@@ -148,5 +167,25 @@ export function useRoomPresence({
     return ids.includes(profile.id) ? ids : [profile.id, ...ids];
   }, [members, profile.id]);
 
-  return { members, realtimeConnected, getPresentUserIds };
+  const sendReaction = useCallback(
+    (emoji: string) => {
+      setReactions((prev) => ({ ...prev, [profile.id]: emoji }));
+      setTimeout(() => {
+        setReactions((prev) => {
+          if (prev[profile.id] !== emoji) return prev;
+          const next = { ...prev };
+          delete next[profile.id];
+          return next;
+        });
+      }, 4000);
+      void channelRef.current?.send({
+        type: 'broadcast',
+        event: 'reaction',
+        payload: { userId: profile.id, emoji },
+      });
+    },
+    [profile.id],
+  );
+
+  return { members, realtimeConnected, getPresentUserIds, reactions, sendReaction };
 }

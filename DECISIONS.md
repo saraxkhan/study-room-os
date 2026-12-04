@@ -65,3 +65,13 @@ Short ADR-style log of non-obvious decisions, trade-offs, and rejected alternati
   3. Extend `get_due_cards` with optional `p_room_id` and `p_session_id` (`default null`) so `/study` uses one SQL source of truth across all rooms, one room, or one session.
   4. Support undo in `/study` by returning `previousProgress` from `/api/flashcards/review` and restoring it via `/api/flashcards/restore`.
 - **Alternatives rejected:** Client-only `localStorage` for action items (doesn't sync across devices); separate RPCs for room-filtered due cards (duplicates due-date query logic).
+
+### ADR-009: Phase C Global Friend Presence via Heartbeat Table + Web Push (`web-push`)
+
+- **Date:** 2026-12-05 (Phase C)
+- **Context:** Showing online/studying status across all friends should not open a Supabase Realtime Presence channel per friend (which would quickly exhaust free-tier connection/message quotas). Also, scheduled session reminders and room invites need standard Web Push delivery.
+- **Decision:**
+  1. Use `user_presence` updated by a 60s visibility-aware client heartbeat (`POST /api/presence`), queried with RLS (`are_friends` + `show_activity = true` + not blocked) and watched on a single filtered Realtime channel.
+  2. Add `web-push` (justified: standard RFC 8030 VAPID encryption without implementing ECDH/AES-GCM cryptography by hand) in `lib/push/sendPush.ts`, respecting quiet hours and automatically removing `410` expired subscriptions.
+  3. Store the Shared Session To-Do list inside the room's existing `notes` Y.Doc (`doc.getArray('session-todos')`), inheriting Hocuspocus auth and `room_documents` persistence without extra DB migrations.
+- **Alternatives rejected:** Per-friend Realtime Presence channels (O(N) sockets); custom VAPID crypto implementation (error-prone).

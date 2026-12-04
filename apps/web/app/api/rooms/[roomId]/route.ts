@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { forbidden, notFound, parseJson, route } from '@/lib/api';
+import { badRequest, forbidden, notFound, parseJson, route } from '@/lib/api';
 import { requireMember } from '@/lib/auth/requireMember';
+import { validateRoomName } from '@/lib/safety/moderation';
 import type { Room } from '@/lib/supabase/types';
 
 const PatchBody = z.object({
@@ -10,6 +11,8 @@ const PatchBody = z.object({
   breakSeconds: z.number().int().min(60).max(3600).optional(),
   focusMode: z.boolean().optional(),
   transcriptionAllowed: z.boolean().optional(),
+  visibility: z.enum(['private', 'friends', 'link']).optional(),
+  weeklyGoalMinutes: z.number().int().min(30).max(10080).optional(),
 });
 
 type Ctx = { params: Promise<{ roomId: string }> };
@@ -61,13 +64,19 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
 
   const body = await parseJson(req, PatchBody);
   const updates: Partial<Room> = {};
-  if (body.name !== undefined) updates.name = body.name;
+  if (body.name !== undefined) {
+    const check = validateRoomName(body.name);
+    if (!check.ok) throw badRequest(check.error);
+    updates.name = check.name;
+  }
   if (body.focusSeconds !== undefined) updates.focus_seconds = body.focusSeconds;
   if (body.breakSeconds !== undefined) updates.break_seconds = body.breakSeconds;
   if (body.focusMode !== undefined) updates.focus_mode = body.focusMode;
   if (body.transcriptionAllowed !== undefined) {
     updates.transcription_allowed = body.transcriptionAllowed;
   }
+  if (body.visibility !== undefined) updates.visibility = body.visibility;
+  if (body.weeklyGoalMinutes !== undefined) updates.weekly_goal_minutes = body.weeklyGoalMinutes;
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: 'No fields to update' }, { status: 400 });

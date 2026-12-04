@@ -1,4 +1,5 @@
 export const STREAK_MIN_SECONDS = 600; // >= 10 minutes of focus counts as a streak day
+export const MAX_STREAK_FREEZES = 2;
 
 const DAY_MS = 86_400_000;
 
@@ -39,6 +40,87 @@ export function computeStreaks(days: string[], nowMs: number = Date.now()) {
   }
 
   return { current, longest: Math.max(longest, current) };
+}
+
+/**
+ * Streaks 2.0: allows up to `bankedFreezes` single-day gaps to preserve an active streak,
+ * and computes earned freezes (1 per 7-day current streak milestone, capped at 2).
+ */
+export function computeStreaksWithFreezes(
+  days: string[],
+  bankedFreezes = 0,
+  nowMs: number = Date.now(),
+): {
+  current: number;
+  longest: number;
+  freezesUsed: number;
+  freezesEarned: number;
+} {
+  const base = computeStreaks(days, nowMs);
+  const set = new Set(days);
+  if (set.size === 0) {
+    return { current: 0, longest: 0, freezesUsed: 0, freezesEarned: 0 };
+  }
+
+  const today = utcDay(nowMs);
+  const yesterday = utcDay(nowMs - DAY_MS);
+  let available = Math.max(0, Math.min(MAX_STREAK_FREEZES, bankedFreezes));
+  let freezesUsed = 0;
+
+  // Start from today if active, else yesterday if active, else 2 days ago if 1 freeze available
+  let cursor: string | null = null;
+  if (set.has(today)) {
+    cursor = today;
+  } else if (set.has(yesterday)) {
+    cursor = yesterday;
+  } else {
+    const twoDaysAgo = utcDay(nowMs - 2 * DAY_MS);
+    if (available > 0 && set.has(twoDaysAgo)) {
+      available -= 1;
+      freezesUsed += 1;
+      cursor = twoDaysAgo;
+    }
+  }
+
+  let current = 0;
+  while (cursor && set.has(cursor)) {
+    current++;
+    const prev1 = utcDay(dayToMs(cursor) - DAY_MS);
+    if (set.has(prev1)) {
+      cursor = prev1;
+      continue;
+    }
+    const prev2 = utcDay(dayToMs(cursor) - 2 * DAY_MS);
+    if (available > 0 && set.has(prev2)) {
+      available -= 1;
+      freezesUsed += 1;
+      cursor = prev2;
+    } else {
+      cursor = null;
+    }
+  }
+
+  const freezesEarned = Math.min(MAX_STREAK_FREEZES, Math.floor(current / 7));
+  return {
+    current,
+    longest: Math.max(base.longest, current),
+    freezesUsed,
+    freezesEarned,
+  };
+}
+
+/**
+ * Shared duo streak: counts consecutive days where BOTH friends studied (>= 10m each)
+ * or studied in a session together.
+ */
+export function computeDuoStreak(
+  daysA: string[],
+  daysB: string[],
+  nowMs: number = Date.now(),
+): { current: number; longest: number } {
+  const setB = new Set(daysB);
+  const shared = daysA.filter((d) => setB.has(d));
+  return computeStreaks(shared, nowMs);
 }
 
 /** Filter daily_focus rows down to qualifying streak days. */

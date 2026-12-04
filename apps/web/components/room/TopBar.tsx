@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, Command, History, Link2, Settings } from 'lucide-react';
+import { ArrowLeft, Calendar, Command, History, Link2, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { NotificationBell } from '@/components/social/NotificationBell';
 import { PresenceStack } from './PresenceList';
 import { SessionControls } from './SessionControls';
 import { publicEnv } from '@/lib/env';
@@ -17,6 +18,7 @@ export function TopBar({
   isOwner,
   currentUserId,
   members,
+  reactions,
   activeSession,
   latestEndedSessionId,
   transcriptionCapable,
@@ -25,6 +27,7 @@ export function TopBar({
   getNotesText,
   getBoardLabels,
   onOpenSettings,
+  onOpenSchedule,
   onOpenCommandPalette,
   startSessionOpen,
   onStartSessionOpenChange,
@@ -35,6 +38,7 @@ export function TopBar({
   isOwner: boolean;
   currentUserId: string;
   members: RoomPresenceMember[];
+  reactions?: Record<string, string>;
   activeSession: Session | null;
   latestEndedSessionId?: string | null;
   transcriptionCapable: boolean;
@@ -43,6 +47,7 @@ export function TopBar({
   getNotesText: () => string;
   getBoardLabels: () => string[];
   onOpenSettings: () => void;
+  onOpenSchedule: () => void;
   onOpenCommandPalette: () => void;
   startSessionOpen: boolean;
   onStartSessionOpenChange: (open: boolean) => void;
@@ -91,7 +96,7 @@ export function TopBar({
 
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="hidden sm:block">
-          <PresenceStack members={members} currentUserId={currentUserId} />
+          <PresenceStack members={members} currentUserId={currentUserId} reactions={reactions} />
         </div>
 
         <SessionControls
@@ -107,6 +112,16 @@ export function TopBar({
           endOpenExternal={endSessionOpen}
           onEndOpenChange={onEndSessionOpenChange}
         />
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onOpenSchedule}
+          aria-label="Schedule study sessions"
+          title="Schedule study sessions"
+        >
+          <Calendar className="size-4" />
+        </Button>
 
         {latestEndedSessionId && (
           <Link
@@ -130,6 +145,8 @@ export function TopBar({
           <Command className="size-3.5" />
           <Kbd>⌘K</Kbd>
         </Button>
+
+        <NotificationBell userId={currentUserId} />
 
         {isOwner && (
           <Button

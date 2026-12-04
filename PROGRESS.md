@@ -79,3 +79,33 @@ pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm 
 - ✅ `pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build` all pass (`apps/collab`: 7/7, `apps/web`: 65/65 unit tests).
 - ✅ Pure helpers (`aggregateRoomStats`, `parseInviteSlug`, `formatActivityLabel`, `computeStudySummary`) unit-tested.
 - ⚠️ Live two-browser + 360×640 Playwright run against real Supabase/LiveKit requires running Supabase + collab + LiveKit credentials (`E2E_ROOM_SLUG` env; added to `HUMAN_TODO.md`).
+
+---
+
+## Phase C — The Long-Distance Social Layer (Completed — 2026-12-05)
+
+### What Shipped
+
+- **Migrations & Types:**
+  - `supabase/migrations/20261205000200_phase_c_social_layer.sql` (`profiles` handle/timezone/bio/tags/pronouns/show_activity/weekly_goal_minutes/streak_freezes; `friendships`, `friend_links`, `user_presence`, `room_invites`, `room_bans`, updated `join_room` & `resolve_room_slug`, `accept_friend_link`, `scheduled_sessions`, `scheduled_session_rsvps`, `scheduled_reminder_logs`, `room_messages`, `notifications`, `notification_prefs`, `push_subscriptions`, `user_reports`, Realtime publication, and `avatars` storage bucket + RLS)
+  - Regenerated `supabase/ALL_MIGRATIONS.sql` and updated `apps/web/lib/supabase/types.ts`
+- **Identity, Friends, Presence & Invites:**
+  - `apps/web/app/settings/page.tsx` + `ProfileSettingsForm.tsx` (handle, timezone auto-detect, avatar upload, privacy toggle, notification prefs, guest email upgrade, JSON export `/api/me/export`, account deletion `DELETE /api/me`)
+  - `apps/web/app/f/[token]/page.tsx`, `FriendsPanel.tsx`, `NotificationBell.tsx`, `PresenceHeartbeat.tsx`, `PushOptInBanner.tsx`
+  - APIs: `/api/me`, `/api/me/export`, `/api/presence`, `/api/friends`, `/api/friends/requests`, `/api/friends/requests/[id]`, `/api/friends/[id]`, `/api/friends/block`, `/api/friends/link`, `/api/invites` (incl. 1:1 `duo` rooms)
+- **Scheduling, Timezones, Chat & Accountability:**
+  - `apps/web/lib/schedule/recurrence.ts` (DST-safe weekly RRULE expansion, local time hints, `.ics` generator, Google Calendar URLs)
+  - `apps/web/components/room/ScheduleDialog.tsx` + APIs (`/api/rooms/[roomId]/schedule`, `/api/schedule/[id]/rsvp`, `/api/schedule/[id]/ics`, `/api/cron/reminders`)
+  - `apps/web/components/room/RoomChatPanel.tsx`, `SharedTodoPanel.tsx`, ephemeral avatar reactions (`useRoomPresence.ts`, `PresenceList.tsx`)
+  - `apps/web/lib/streaks.ts` (Streaks 2.0 freezes + duo streak), `WeeklyGoalCard.tsx`
+- **Notifications, Push & Safety:**
+  - `apps/web/lib/push/sendPush.ts` (`web-push` with quiet hours & 410 cleanup), `/api/notifications`, `/api/notifications/read`, `/api/push/subscribe`
+  - `apps/web/lib/safety/moderation.ts`, `/api/rooms/[roomId]/ban`, `/api/reports`, `docs/safety.md`
+- **Tests:** `apps/web/tests/unit/recurrence.test.ts` (5 tests), `apps/web/tests/unit/phase-c-social.test.ts` (6 tests), expanded `apps/web/tests/integration/rls.test.ts`
+
+### Acceptance Criteria
+
+- ✅ `pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build` all pass (`apps/collab`: 7/7, `apps/web`: 76/76 unit tests).
+- ✅ DST-safe weekly recurrence across `America/New_York`, `Europe/London`, and `Asia/Kolkata`, late-night hints, and `.ics` output unit-tested.
+- ✅ Streaks 2.0 freezes, duo streak, moderation validation, and quiet hours unit-tested.
+- ⚠️ Live multi-account push delivery and `rls.test.ts` execution against Postgres require Supabase CLI/Docker & VAPID keys (see `HUMAN_TODO.md`).

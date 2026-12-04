@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCw, Trash2, UserMinus } from 'lucide-react';
+import { Ban, RefreshCw, Trash2, UserMinus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { Room } from '@/lib/supabase/types';
+import type { Room, RoomVisibility } from '@/lib/supabase/types';
 
 export type RoomMemberInfo = {
   user_id: string;
@@ -33,6 +33,8 @@ export function RoomSettingsDialog({
   const [breakMinutes, setBreakMinutes] = useState(Math.round(room.break_seconds / 60));
   const [focusMode, setFocusMode] = useState(room.focus_mode);
   const [transcriptionAllowed, setTranscriptionAllowed] = useState(room.transcription_allowed);
+  const [visibility, setVisibility] = useState<RoomVisibility>(room.visibility);
+  const [weeklyGoalMinutes, setWeeklyGoalMinutes] = useState(room.weekly_goal_minutes);
   const [members, setMembers] = useState<RoomMemberInfo[]>([]);
   const [saving, setSaving] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -45,6 +47,8 @@ export function RoomSettingsDialog({
     setBreakMinutes(Math.round(room.break_seconds / 60));
     setFocusMode(room.focus_mode);
     setTranscriptionAllowed(room.transcription_allowed);
+    setVisibility(room.visibility);
+    setWeeklyGoalMinutes(room.weekly_goal_minutes);
     setConfirmDelete(false);
 
     void (async () => {
@@ -72,6 +76,8 @@ export function RoomSettingsDialog({
           breakSeconds: Math.min(3600, Math.max(60, breakMinutes * 60)),
           focusMode,
           transcriptionAllowed,
+          visibility,
+          weeklyGoalMinutes,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -119,6 +125,25 @@ export function RoomSettingsDialog({
       toast.success('Member removed');
     } catch {
       toast.error('Network error removing member');
+    }
+  };
+
+  const handleBanMember = async (userId: string) => {
+    try {
+      const res = await fetch(`/api/rooms/${room.id}/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, reason: 'Banned by room owner' }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || 'Failed to ban member');
+        return;
+      }
+      setMembers((prev) => prev.filter((m) => m.user_id !== userId));
+      toast.success('Member removed and banned');
+    } catch {
+      toast.error('Network error banning member');
     }
   };
 
@@ -184,6 +209,33 @@ export function RoomSettingsDialog({
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="room-visibility">Visibility</Label>
+              <select
+                id="room-visibility"
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as RoomVisibility)}
+                className="border-border bg-surface-2 text-fg focus:border-accent h-10 w-full rounded-[var(--radius-md)] border px-3 text-sm outline-none"
+              >
+                <option value="link">Anyone with link</option>
+                <option value="friends">Friends only</option>
+                <option value="private">Private (invited only)</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="room-goal">Weekly Goal (hours)</Label>
+              <Input
+                id="room-goal"
+                type="number"
+                min={1}
+                max={168}
+                value={Math.max(1, Math.round(weeklyGoalMinutes / 60))}
+                onChange={(e) => setWeeklyGoalMinutes((Number(e.target.value) || 5) * 60)}
+              />
+            </div>
+          </div>
+
           <div className="border-border bg-surface-2 flex items-center justify-between rounded-lg border p-3">
             <div>
               <p className="text-fg text-sm font-medium">Focus mode auto-mute</p>
@@ -192,6 +244,33 @@ export function RoomSettingsDialog({
               </p>
             </div>
             <Switch checked={focusMode} onCheckedChange={setFocusMode} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="room-visibility">Visibility</Label>
+              <select
+                id="room-visibility"
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as RoomVisibility)}
+                className="border-border bg-surface-2 text-fg focus:border-accent h-10 w-full rounded-[var(--radius-md)] border px-3 text-sm outline-none"
+              >
+                <option value="link">Anyone with link</option>
+                <option value="friends">Friends only</option>
+                <option value="private">Private (invited only)</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="room-goal">Weekly Goal (hours)</Label>
+              <Input
+                id="room-goal"
+                type="number"
+                min={1}
+                max={168}
+                value={Math.max(1, Math.round(weeklyGoalMinutes / 60))}
+                onChange={(e) => setWeeklyGoalMinutes((Number(e.target.value) || 5) * 60)}
+              />
+            </div>
           </div>
 
           <div className="border-border bg-surface-2 flex items-center justify-between rounded-lg border p-3">
@@ -235,15 +314,26 @@ export function RoomSettingsDialog({
                       <span className="text-muted font-mono text-[10px] uppercase">({m.role})</span>
                     </span>
                     {m.role !== 'owner' && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveMember(m.user_id)}
-                        className="text-danger hover:text-danger h-7 px-2 text-xs"
-                      >
-                        <UserMinus className="mr-1 size-3.5" /> Remove
-                      </Button>
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveMember(m.user_id)}
+                          className="text-muted hover:text-fg h-7 px-2 text-xs"
+                        >
+                          <UserMinus className="mr-1 size-3.5" /> Remove
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleBanMember(m.user_id)}
+                          className="text-danger hover:text-danger h-7 px-2 text-xs"
+                        >
+                          <Ban className="mr-1 size-3.5" /> Ban
+                        </Button>
+                      </div>
                     )}
                   </div>
                 ))}

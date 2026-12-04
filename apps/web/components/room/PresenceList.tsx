@@ -10,9 +10,11 @@ import type { RoomPresenceMember } from '@/lib/rooms/useRoomPresence';
 export function PresenceStack({
   members,
   currentUserId,
+  reactions = {},
 }: {
   members: RoomPresenceMember[];
   currentUserId: string;
+  reactions?: Record<string, string>;
 }) {
   const visible = members.slice(0, 6);
   const overflow = Math.max(0, members.length - visible.length);
@@ -32,6 +34,11 @@ export function PresenceStack({
             )}
           >
             <Avatar src={m.avatarUrl} name={m.name} size={28} color={m.color} />
+            {reactions[m.userId] && (
+              <span className="bg-elevated absolute -right-1.5 -top-2.5 rounded-full px-1 text-xs shadow">
+                {reactions[m.userId]}
+              </span>
+            )}
           </div>
         </Tooltip>
       ))}

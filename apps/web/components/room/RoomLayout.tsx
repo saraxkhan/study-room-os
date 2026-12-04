@@ -22,6 +22,10 @@ import { ActivityFeed } from './ActivityFeed';
 import { TopBar } from './TopBar';
 import { RoomSettingsDialog } from './RoomSettingsDialog';
 import { CommandPalette } from './CommandPalette';
+import { RoomChatPanel } from './RoomChatPanel';
+import { SharedTodoPanel } from './SharedTodoPanel';
+import { ScheduleDialog } from './ScheduleDialog';
+import { PresenceHeartbeat } from '@/components/social/PresenceHeartbeat';
 import { publicEnv } from '@/lib/env';
 import type { Profile, Room, RoomMember, Session } from '@/lib/supabase/types';
 
@@ -67,6 +71,7 @@ export default function RoomLayout({
   const [mobileTab, setMobileTab] = useState<MobileTab>('notes');
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [startSessionOpen, setStartSessionOpen] = useState(false);
   const [endSessionOpen, setEndSessionOpen] = useState(false);
@@ -92,14 +97,15 @@ export default function RoomLayout({
           : 'idle'
       : 'idle';
 
-  const { members, realtimeConnected, getPresentUserIds } = useRoomPresence({
-    roomId: room.id,
-    profile,
-    status: presenceStatus,
-    micOn,
-    speaking,
-    activeSessionId: activeSession?.id ?? null,
-  });
+  const { members, realtimeConnected, getPresentUserIds, reactions, sendReaction } =
+    useRoomPresence({
+      roomId: room.id,
+      profile,
+      status: presenceStatus,
+      micOn,
+      speaking,
+      activeSessionId: activeSession?.id ?? null,
+    });
 
   presentUserIdsRef.current = getPresentUserIds;
 
@@ -258,11 +264,13 @@ export default function RoomLayout({
 
   return (
     <div className="bg-bg text-fg flex h-dvh flex-col overflow-hidden">
+      <PresenceHeartbeat status="studying" roomId={room.id} />
       <TopBar
         room={room}
         isOwner={isOwner}
         currentUserId={profile.id}
         members={members}
+        reactions={reactions}
         activeSession={activeSession}
         latestEndedSessionId={lastEndedId}
         transcriptionCapable={capabilities.transcription}
@@ -274,6 +282,7 @@ export default function RoomLayout({
         getNotesText={() => notesGetterRef.current()}
         getBoardLabels={() => boardLabelsGetterRef.current()}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSchedule={() => setScheduleOpen(true)}
         onOpenCommandPalette={() => setCmdOpen(true)}
         startSessionOpen={startSessionOpen}
         onStartSessionOpenChange={setStartSessionOpen}
@@ -312,6 +321,13 @@ export default function RoomLayout({
 
             {mobileTab === 'activity' && (
               <div className="bg-surface h-full space-y-6 overflow-y-auto p-4">
+                <SharedTodoPanel roomId={room.id} />
+                <RoomChatPanel
+                  roomId={room.id}
+                  currentUserId={profile.id}
+                  isOwner={isOwner}
+                  onSendReaction={sendReaction}
+                />
                 <ActivityFeed roomId={room.id} memberNames={memberNames} />
                 {lastEndedId && (
                   <Link
@@ -399,6 +415,8 @@ export default function RoomLayout({
 
               <RoomStats roomId={room.id} />
 
+              <SharedTodoPanel roomId={room.id} />
+
               {lastEndedId && (
                 <Link
                   href={`/room/${room.id}/replay/${lastEndedId}`}
@@ -466,6 +484,12 @@ export default function RoomLayout({
             <div className="border-border/50 border-b">{voiceNode}</div>
             <div className="flex-1 space-y-6 overflow-y-auto p-4">
               <PresenceList members={members} currentUserId={profile.id} isFocusing={isFocusing} />
+              <RoomChatPanel
+                roomId={room.id}
+                currentUserId={profile.id}
+                isOwner={isOwner}
+                onSendReaction={sendReaction}
+              />
               <ActivityFeed roomId={room.id} memberNames={memberNames} />
             </div>
           </Panel>
@@ -514,6 +538,15 @@ export default function RoomLayout({
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         onRoomUpdated={setRoom}
+      />
+
+      <ScheduleDialog
+        roomId={room.id}
+        roomName={room.name}
+        currentUserId={profile.id}
+        userTimezone={profile.timezone}
+        open={scheduleOpen}
+        onOpenChange={setScheduleOpen}
       />
 
       <CommandPalette
