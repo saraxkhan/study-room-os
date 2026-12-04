@@ -45,3 +45,37 @@ Tracks progress across Phases A–G per `MASTER_PROMPT.md`.
 ```bash
 pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build
 ```
+
+---
+
+## Phase B — Finish the v1 Spec (Completed — 2026-12-05)
+
+### What Shipped
+
+- **Migrations & Types:**
+  - `supabase/migrations/20261205000100_phase_b_room_settings_and_actions.sql` (`rotate_room_slug`, `members_remove_owner` policy, `session_action_checks` table + RLS, `get_due_cards` optional `p_room_id` / `p_session_id`)
+  - `scripts/build-migrations.mjs` + regenerated `supabase/ALL_MIGRATIONS.sql`
+  - Updated `apps/web/lib/supabase/types.ts`
+- **Room Shell, Mobile Layout & Controls:**
+  - `apps/web/components/room/RoomLayout.tsx` (3-pane `react-resizable-panels` with `localStorage` persistence, Split View keeping both editors mounted, footer status strip, `<768px` mobile layout with pinned compact timer & 5-tab bottom bar)
+  - `apps/web/components/room/TopBar.tsx`, `SessionControls.tsx`, `RoomSettingsDialog.tsx`, `CommandPalette.tsx` (`cmdk` `Ctrl/Cmd+K`)
+  - `apps/web/components/room/TimerHud.tsx` (phase chime + mute + `aria-live="polite"` + compact mode)
+  - `apps/web/lib/rooms/useRoomPresence.ts`, `PresenceList.tsx` (`PresenceStack` speaking rings)
+  - `apps/web/components/room/VoicePanel.tsx` (input device picker, automatic per-member `ConsentDialog` on transcription sessions, red-dot Transcribing badge, Stop my transcription, break-only 30s capture)
+  - `apps/web/components/room/NotesEditor.tsx` ("Today" date button, debounced `note_edited` events) & `Whiteboard.tsx` (debounced `board_edited` events, label extraction)
+  - `apps/web/components/room/ActivityFeed.tsx` & `RoomStats.tsx`
+- **APIs & Pages:**
+  - `apps/web/app/api/rooms/[roomId]/route.ts`, `rotate-invite/route.ts`, `members/[userId]/route.ts`, `activity/route.ts`
+  - `apps/web/app/api/sessions/[sessionId]/actions/route.ts`, `apps/web/app/api/flashcards/restore/route.ts`, updated `flashcards/review/route.ts`
+  - `apps/web/app/report/[sessionId]/page.tsx` + `ReportView.tsx` + `ConceptGraph.tsx`
+  - `apps/web/app/room/[roomId]/replay/[sessionId]/page.tsx` + `SessionReplay.tsx`
+  - `apps/web/app/study/page.tsx` (room filter, undo, due/learned/total counters, session summary)
+  - `apps/web/app/dashboard/page.tsx`, `CreateRoomDialog.tsx`, `JoinWithCodeForm.tsx`, `UserHeatmap.tsx` (10-min `qualifyingDays`)
+  - `apps/web/app/page.tsx`, `robots.ts`, `sitemap.ts`, `opengraph-image.tsx`, `not-found.tsx`, `error.tsx`, `loading.tsx` skeletons, UI primitives (`skeleton.tsx`, `empty-state.tsx`, `sheet.tsx`)
+- **Tests:** `apps/web/tests/unit/phase-b-helpers.test.ts` + updated `apps/web/tests/e2e/room.spec.ts`
+
+### Acceptance Criteria
+
+- ✅ `pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build` all pass (`apps/collab`: 7/7, `apps/web`: 65/65 unit tests).
+- ✅ Pure helpers (`aggregateRoomStats`, `parseInviteSlug`, `formatActivityLabel`, `computeStudySummary`) unit-tested.
+- ⚠️ Live two-browser + 360×640 Playwright run against real Supabase/LiveKit requires running Supabase + collab + LiveKit credentials (`E2E_ROOM_SLUG` env; added to `HUMAN_TODO.md`).

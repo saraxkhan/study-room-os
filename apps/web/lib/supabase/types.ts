@@ -161,6 +161,14 @@ export type DueCard = {
   repetitions: number;
 };
 
+export type SessionActionCheck = {
+  session_id: string;
+  user_id: string;
+  item_index: number;
+  checked: boolean;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -176,6 +184,7 @@ export type Database = {
       card_progress: Table<CardProgress, 'user_id' | 'card_id'>;
       activity_events: Table<ActivityEvent, 'room_id' | 'type'>;
       focus_logs: Table<FocusLog, 'user_id' | 'room_id' | 'focus_seconds'>;
+      session_action_checks: Table<SessionActionCheck, 'session_id' | 'user_id' | 'item_index'>;
     };
     Views: {
       daily_focus: {
@@ -186,8 +195,12 @@ export type Database = {
     Functions: {
       is_room_member: { Args: { rid: string }; Returns: boolean };
       join_room: { Args: { p_slug: string }; Returns: string };
-      get_due_cards: { Args: { p_limit?: number }; Returns: DueCard[] };
+      get_due_cards: {
+        Args: { p_limit?: number; p_room_id?: string | null; p_session_id?: string | null };
+        Returns: DueCard[];
+      };
       resolve_room_slug: { Args: { p_slug: string }; Returns: string };
+      rotate_room_slug: { Args: { p_room_id: string }; Returns: string };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

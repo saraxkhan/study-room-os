@@ -1,13 +1,13 @@
 'use client';
 
-import React, { Component, useState } from 'react';
+import React, { Component, useEffect, useRef, useState } from 'react';
 import { Tldraw } from 'tldraw';
 import 'tldraw/tldraw.css';
-import { useYDoc } from '@/lib/yjs/useYDoc';
+import { useYDoc, type YDocStatus } from '@/lib/yjs/useYDoc';
 import { useYjsStore } from '@/lib/yjs/useYjsStore';
 import { publicEnv } from '@/lib/env';
 import { Button } from '@/components/ui/button';
-import { CanvasWhiteboard } from './CanvasWhiteboard';
+import { CanvasWhiteboard, type CanvasElement } from './CanvasWhiteboard';
 import type { Profile } from '@/lib/supabase/types';
 
 type ErrorBoundaryState = { hasError: boolean; message: string };
@@ -40,17 +40,88 @@ class WhiteboardErrorBoundary extends Component<
   }
 }
 
-export function Whiteboard({ roomId, profile }: { roomId: string; profile: Profile }) {
+const BOARD_EVENT_THROTTLE_MS = 60_000;
+
+export function Whiteboard({
+  roomId,
+  profile,
+  activeSessionId,
+  onStatusChange,
+  onRegisterLabelsGetter,
+}: {
+  roomId: string;
+  profile: Profile;
+  activeSessionId?: string | null;
+  onStatusChange?: (status: YDocStatus) => void;
+  onRegisterLabelsGetter?: (getter: () => string[]) => void;
+}) {
   const { doc, provider, status } = useYDoc(roomId, 'board');
   const [forceFallback, setForceFallback] = useState(
     publicEnv.NEXT_PUBLIC_WHITEBOARD === 'fallback',
   );
+  const lastEmitRef = useRef<number>(0);
+  const activeSessionRef = useRef(activeSessionId);
+  activeSessionRef.current = activeSessionId;
 
   const store = useYjsStore({
     doc,
     provider,
     userInfo: { name: profile.display_name, color: profile.color },
   });
+
+  useEffect(() => {
+    onStatusChange?.(status);
+  }, [status, onStatusChange]);
+
+  const emitBoardEdited = useRef(() => {
+    const now = Date.now();
+    if (now - lastEmitRef.current < BOARD_EVENT_THROTTLE_MS) return;
+    lastEmitRef.current = now;
+    void fetch('/api/activity', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        roomId,
+        type: 'board_edited',
+        sessionId: activeSessionRef.current ?? undefined,
+      }),
+    }).catch(() => {});
+  });
+
+  // Debounced activity event on local board edits
+  useEffect(() => {
+    if (!store) return;
+    const unlisten = store.listen(
+      () => {
+        emitBoardEdited.current();
+      },
+      { source: 'user', scope: 'document' },
+    );
+    return unlisten;
+  }, [store]);
+
+  useEffect(() => {
+    if (!onRegisterLabelsGetter) return;
+    onRegisterLabelsGetter(() => {
+      if (forceFallback || !store) {
+        const els = doc.getArray<CanvasElement>('canvas-elements').toArray();
+        return els
+          .filter((e): e is Extract<CanvasElement, { kind: 'text' }> => e.kind === 'text')
+          .map((e) => e.text)
+          .filter(Boolean);
+      }
+      const labels: string[] = [];
+      for (const rec of store.allRecords()) {
+        if (rec.typeName === 'shape') {
+          const props = rec.props as { text?: unknown } | undefined;
+          if (typeof props?.text === 'string' && props.text.trim()) {
+            labels.push(props.text.trim());
+          }
+        }
+      }
+      return labels;
+    });
+  }, [doc, store, forceFallback, onRegisterLabelsGetter]);
 
   if (forceFallback) {
     return <CanvasWhiteboard doc={doc} status={status} userId={profile.id} color={profile.color} />;

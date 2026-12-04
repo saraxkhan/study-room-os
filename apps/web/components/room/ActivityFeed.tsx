@@ -2,11 +2,24 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { formatActivityLabel } from '@/lib/activity/format';
+import { relativeTime } from '@/lib/utils';
 import type { ActivityEvent } from '@/lib/supabase/types';
 
-export function ActivityFeed({ roomId }: { roomId: string }) {
+export function ActivityFeed({
+  roomId,
+  memberNames = {},
+}: {
+  roomId: string;
+  memberNames?: Record<string, string>;
+}) {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
+  const [namesMap, setNamesMap] = useState<Record<string, string>>(memberNames);
   const supabase = createClient();
+
+  useEffect(() => {
+    setNamesMap((prev) => ({ ...prev, ...memberNames }));
+  }, [memberNames]);
 
   useEffect(() => {
     let active = true;
@@ -17,10 +30,24 @@ export function ActivityFeed({ roomId }: { roomId: string }) {
         .select('*')
         .eq('room_id', roomId)
         .order('created_at', { ascending: false })
-        .limit(20);
+        .limit(50);
 
-      if (active && data) {
-        setEvents(data);
+      if (!active || !data) return;
+      setEvents(data);
+
+      const userIds = Array.from(
+        new Set(data.map((e) => e.user_id).filter((id): id is string => Boolean(id))),
+      );
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, display_name')
+          .in('id', userIds);
+        if (active && profiles) {
+          const map: Record<string, string> = {};
+          for (const p of profiles) map[p.id] = p.display_name;
+          setNamesMap((prev) => ({ ...map, ...prev }));
+        }
       }
     };
 
@@ -46,39 +73,36 @@ export function ActivityFeed({ roomId }: { roomId: string }) {
 
     return () => {
       active = false;
-      void channel.unsubscribe();
+      void supabase.removeChannel(channel);
     };
   }, [roomId, supabase]);
 
-  if (events.length === 0) return null;
-
   return (
-    <div className="space-y-3 pt-4">
-      <h3 className="text-muted text-xs font-semibold uppercase tracking-wider">Activity</h3>
-      <div className="h-48 overflow-y-auto pr-3">
-        <div className="space-y-4">
-          {events.map((event) => (
-            <div key={event.id} className="text-muted flex gap-2 text-xs">
-              <span className="text-accent">•</span>
-              <span className="flex-1">
-                {event.type === 'session_ended'
-                  ? 'A focus session was completed.'
-                  : event.type === 'note_edited'
-                    ? 'Room notes were updated.'
-                    : event.type === 'joined'
-                      ? 'A new member joined the room.'
-                      : `Activity: ${event.type}`}
-              </span>
-              <span className="shrink-0 opacity-50">
-                {new Date(event.created_at).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
-            </div>
-          ))}
+    <div className="space-y-3">
+      <h3 className="label-mono">Activity</h3>
+      {events.length === 0 ? (
+        <p className="text-muted text-xs">No activity yet in this room.</p>
+      ) : (
+        <div className="max-h-56 space-y-2.5 overflow-y-auto pr-1">
+          {events.map((event) => {
+            const actorName = event.user_id ? namesMap[event.user_id] : 'System';
+            const label = formatActivityLabel(
+              event.type,
+              actorName,
+              event.payload as Record<string, unknown>,
+            );
+            return (
+              <div key={event.id} className="text-muted flex gap-2 text-xs">
+                <span className="text-accent">•</span>
+                <span className="text-fg/85 flex-1">{label}</span>
+                <span className="shrink-0 font-mono text-[10px] opacity-60">
+                  {relativeTime(event.created_at)}
+                </span>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      )}
     </div>
   );
 }

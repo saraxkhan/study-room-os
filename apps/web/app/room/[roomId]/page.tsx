@@ -1,6 +1,7 @@
-import { redirect } from 'next/navigation';
+import { redirect, notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getCapabilities } from '@/lib/env.server';
 import RoomLayout from '@/components/room/RoomLayout';
 
 export default async function RoomPage({ params }: { params: Promise<{ roomId: string }> }) {
@@ -15,7 +16,6 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
     redirect(`/login?next=/room/${roomId}`);
   }
 
-  // Ensure user is a member (room_members primary key is (room_id, user_id), no 'id' column)
   const { data: member } = await supabase
     .from('room_members')
     .select('role')
@@ -24,13 +24,16 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
     .maybeSingle();
 
   if (!member) {
-    // If we have a slug for this room, redirect to join gate
-    const { data: room } = await supabase.from('rooms').select('slug').eq('id', roomId).single();
-    if (room?.slug) {
-      redirect(`/r/${room.slug}`);
-    } else {
-      throw new Error('Not a member of this room');
+    const admin = createAdminClient();
+    const { data: roomSlug } = await admin
+      .from('rooms')
+      .select('slug')
+      .eq('id', roomId)
+      .maybeSingle();
+    if (roomSlug?.slug) {
+      redirect(`/r/${roomSlug.slug}`);
     }
+    notFound();
   }
 
   let { data: profile } = await supabase
@@ -63,5 +66,29 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
 
   if (!profile) throw new Error('Profile missing');
 
-  return <RoomLayout roomId={roomId} profile={profile} />;
+  const [{ data: room }, { data: activeSession }, { data: endedSession }] = await Promise.all([
+    supabase.from('rooms').select('*').eq('id', roomId).single(),
+    supabase.from('sessions').select('*').eq('room_id', roomId).is('ended_at', null).maybeSingle(),
+    supabase
+      .from('sessions')
+      .select('id')
+      .eq('room_id', roomId)
+      .not('ended_at', 'is', null)
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (!room) notFound();
+
+  return (
+    <RoomLayout
+      initialRoom={room}
+      role={member.role}
+      profile={profile}
+      initialActiveSession={activeSession ?? null}
+      latestEndedSessionId={endedSession?.id ?? null}
+      capabilities={getCapabilities()}
+    />
+  );
 }

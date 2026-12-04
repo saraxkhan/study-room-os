@@ -1,62 +1,92 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Flame } from 'lucide-react';
+import { Flame, Trophy } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { RoomStatsSummary } from '@/lib/rooms/stats';
 
-interface ActivityData {
-  stats: Record<string, { blocks_completed: number; focus_minutes: number; events: number }>;
+type RoomActivityResponse = RoomStatsSummary & {
   streak: number;
+  longestStreak: number;
+};
+
+function formatHours(seconds: number): string {
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins}m`;
+  const h = (mins / 60).toFixed(1);
+  return `${h}h`;
 }
 
 export function RoomStats({ roomId }: { roomId: string }) {
-  const [data, setData] = useState<ActivityData | null>(null);
+  const [data, setData] = useState<RoomActivityResponse | null>(null);
 
   useEffect(() => {
     let active = true;
-    const fetchActivity = async () => {
+    const fetchStats = async () => {
       try {
-        const tzOffset = new Date().getTimezoneOffset();
-        const res = await fetch(`/api/rooms/${roomId}/activity?tzOffset=${tzOffset}`);
-        if (!res.ok) throw new Error('Failed to fetch activity');
-        const json = await res.json();
+        const res = await fetch(`/api/rooms/${roomId}/activity`);
+        if (!res.ok) return;
+        const json = (await res.json()) as RoomActivityResponse;
         if (active) setData(json);
-      } catch (err) {
-        console.error(err);
+      } catch {
+        // ignore transient network errors
       }
     };
-    void fetchActivity();
+    void fetchStats();
+    const id = setInterval(fetchStats, 60_000);
     return () => {
       active = false;
+      clearInterval(id);
     };
   }, [roomId]);
 
   if (!data) {
     return (
-      <div className="panel text-muted flex h-24 items-center justify-center text-sm">
-        Loading stats...
+      <div className="panel space-y-3 p-4">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-3/4" />
       </div>
     );
   }
 
-  const totalBlocks = Object.values(data.stats).reduce(
-    (acc, curr) => acc + curr.blocks_completed,
-    0,
-  );
-
   return (
-    <div className="panel space-y-2 p-4">
-      <h3 className="text-fg text-sm font-semibold">Room Stats</h3>
-      <div className="flex justify-between text-sm">
-        <span className="text-muted">Current Streak</span>
-        <div className="text-accent flex items-center gap-1 font-medium">
-          <Flame className="size-4" />
-          <span>{data.streak} days</span>
+    <div className="panel space-y-3 p-4">
+      <h3 className="label-mono">Room Stats</h3>
+      <div className="space-y-2 text-sm">
+        <div className="flex items-center justify-between">
+          <span className="text-muted">Your Streak</span>
+          <div className="text-accent flex items-center gap-1 font-mono font-medium">
+            <Flame className="size-3.5" />
+            <span>{data.streak}d</span>
+          </div>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-muted">Total Focus</span>
+          <span className="text-fg font-mono font-medium">
+            {formatHours(data.totalFocusSeconds)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-muted">Sessions</span>
+          <span className="text-fg font-mono font-medium">{data.sessionsCount}</span>
         </div>
       </div>
-      <div className="flex justify-between text-sm">
-        <span className="text-muted">Total Focus Blocks</span>
-        <span className="text-fg font-medium">{totalBlocks}</span>
-      </div>
+
+      {data.topContributors.length > 0 && (
+        <div className="border-border/50 space-y-1.5 border-t pt-3">
+          <div className="text-muted flex items-center gap-1 text-[11px] font-medium">
+            <Trophy className="text-warn size-3" />
+            <span>Top Contributors</span>
+          </div>
+          {data.topContributors.slice(0, 3).map((c) => (
+            <div key={c.user_id} className="flex items-center justify-between text-xs">
+              <span className="text-fg/90 truncate">{c.display_name}</span>
+              <span className="text-muted font-mono">{formatHours(c.focus_seconds)}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

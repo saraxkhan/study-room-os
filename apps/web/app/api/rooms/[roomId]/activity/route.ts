@@ -1,62 +1,46 @@
 import { NextResponse } from 'next/server';
 import { route } from '@/lib/api';
 import { requireMember } from '@/lib/auth/requireMember';
-import { computeStreaks } from '@/lib/streaks';
+import { aggregateRoomStats } from '@/lib/rooms/stats';
+import { computeStreaks, qualifyingDays } from '@/lib/streaks';
 
 type Ctx = { params: Promise<{ roomId: string }> };
 
-export const GET = route<Ctx>(async (req, { params }) => {
+export const GET = route<Ctx>(async (_req, { params }) => {
   const { roomId } = await params;
-  const { admin } = await requireMember(roomId);
+  const { user, admin } = await requireMember(roomId);
 
-  const { searchParams } = new URL(req.url);
-  const tzOffset = parseInt(searchParams.get('tzOffset') || '0', 10);
+  const [
+    { data: logs, error: logsErr },
+    { count: sessionsCount, error: sessErr },
+    { data: daily },
+  ] = await Promise.all([
+    admin.from('focus_logs').select('user_id, focus_seconds').eq('room_id', roomId),
+    admin.from('sessions').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
+    admin.from('daily_focus').select('day, focus_seconds').eq('user_id', user.id),
+  ]);
 
-  // We fetch raw events and aggregate in memory. In a massive scale app,
-  // we would use a materialized view, but this is fine for standard study rooms.
-  const { data: events, error } = await admin
-    .from('activity_events')
-    .select('created_at, type')
-    .eq('room_id', roomId)
-    .order('created_at', { ascending: true });
+  if (logsErr) throw logsErr;
+  if (sessErr) throw sessErr;
 
-  if (error) throw error;
-
-  // Aggregate by local date strings "YYYY-MM-DD"
-  const dailyStats: Record<
-    string,
-    { blocks_completed: number; focus_minutes: number; events: number }
-  > = {};
-
-  for (const event of events) {
-    // Adjust UTC date to user's local tz to group correctly
-    const date = new Date(event.created_at);
-    date.setMinutes(date.getMinutes() - tzOffset); // tzOffset is typically in minutes, like getTimezoneOffset()
-
-    const dateStr = date.toISOString().substring(0, 10);
-
-    if (!dailyStats[dateStr]) {
-      dailyStats[dateStr] = { blocks_completed: 0, focus_minutes: 0, events: 0 };
-    }
-
-    dailyStats[dateStr].events += 1;
-
-    if (event.type === 'session_ended') {
-      // We assume payload has phase/duration, but if it's missing we just bump blocks
-      dailyStats[dateStr].blocks_completed += 1;
-      // standard pomodoro is 25m, or read from payload
-      // for now just add 25 for demonstration if we don't have payload parsed here
-      // Ideally we would select payload too, but the spec says "timer_completed" means a block.
-      dailyStats[dateStr].focus_minutes += 25;
+  const userIds = Array.from(new Set((logs ?? []).map((l) => l.user_id)));
+  const names = new Map<string, string>();
+  if (userIds.length > 0) {
+    const { data: profiles } = await admin
+      .from('profiles')
+      .select('id, display_name')
+      .in('id', userIds);
+    for (const p of profiles ?? []) {
+      names.set(p.id, p.display_name);
     }
   }
 
-  // Calculate current streak
-  const activeDates = Object.keys(dailyStats).filter((d) => dailyStats[d]!.blocks_completed > 0);
-  const streakInfo = computeStreaks(activeDates);
+  const summary = aggregateRoomStats(logs ?? [], sessionsCount ?? 0, names);
+  const streakInfo = computeStreaks(qualifyingDays(daily ?? []));
 
   return NextResponse.json({
-    stats: dailyStats,
+    ...summary,
     streak: streakInfo.current,
+    longestStreak: streakInfo.longest,
   });
 });

@@ -54,3 +54,14 @@ Short ADR-style log of non-obvious decisions, trade-offs, and rejected alternati
   1. Implement real bidirectional Yjs `Y.Map<TLRecord>` sync + Yjs Awareness cursor/presence sync in `lib/yjs/useYjsStore.ts` (handling origin tagging to avoid echo loops, store `listen` diffs, and `Y.Map` `observe` events).
   2. Implement `CanvasWhiteboard.tsx` storing strokes/shapes/text in `doc.getArray('canvas-elements')` rendered onto an HTML5 `<canvas>` (pen, eraser, rectangle, text, undo, clear), activated via `NEXT_PUBLIC_WHITEBOARD=fallback` OR when a runtime ErrorBoundary catches a tldraw crash and the user clicks "Switch to Simple Canvas".
 - **Alternatives rejected:** Leaving tldraw unsynced (breaks core collaboration promise).
+
+### ADR-008: Phase B Room Settings, Action Item Persistence, and Undo Review
+
+- **Date:** 2026-12-05 (Phase B)
+- **Context:** Owner settings require rotating invite slugs without leaking update access to members, `/report/[sessionId]` requires per-user checkable action items, and `/study` needs per-room filtering + undo last rating.
+- **Decision:**
+  1. Add `rotate_room_slug(p_room_id)` (`security definer`, owner-checked) and `members_remove_owner` RLS policy in `20261205000100_phase_b_room_settings_and_actions.sql`.
+  2. Store per-user action item checks in `session_action_checks` with RLS scoped to `user_id = auth.uid()` and room membership.
+  3. Extend `get_due_cards` with optional `p_room_id` and `p_session_id` (`default null`) so `/study` uses one SQL source of truth across all rooms, one room, or one session.
+  4. Support undo in `/study` by returning `previousProgress` from `/api/flashcards/review` and restoring it via `/api/flashcards/restore`.
+- **Alternatives rejected:** Client-only `localStorage` for action items (doesn't sync across devices); separate RPCs for room-filtered due cards (duplicates due-date query logic).

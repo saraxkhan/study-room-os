@@ -1,69 +1,96 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
+  useConnectionState,
   useIsSpeaking,
   useLocalParticipant,
-  useConnectionState,
+  useMediaDeviceSelect,
 } from '@livekit/components-react';
-import { Mic, MicOff } from 'lucide-react';
+import { Mic, MicOff, Radio } from 'lucide-react';
 import { toast } from 'sonner';
+import { Track } from 'livekit-client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip } from '@/components/ui/tooltip';
 import type { RoomTimerState } from '@/lib/timer/useRoomTimer';
 import { computeCaptureOffset } from '@/lib/timer/compute';
-import { Track } from 'livekit-client';
-import { createClient } from '@/lib/supabase/client';
+import { formatClock } from '@/lib/utils';
+import type { Session } from '@/lib/supabase/types';
+import { ConsentDialog } from './ConsentDialog';
 
-export function VoicePanel({ roomId, timerState }: { roomId: string; timerState: RoomTimerState }) {
+export function VoicePanel({
+  roomId,
+  timerState,
+  activeSession,
+  focusMode,
+  voiceCapable,
+  transcriptionCapable,
+  onMicStateChange,
+  onConnectionChange,
+}: {
+  roomId: string;
+  timerState: RoomTimerState;
+  activeSession: Session | null;
+  focusMode: boolean;
+  voiceCapable: boolean;
+  transcriptionCapable: boolean;
+  onMicStateChange?: (micOn: boolean, speaking: boolean) => void;
+  onConnectionChange?: (state: string) => void;
+}) {
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
-  const [transcriptionEnabled, setTranscriptionEnabled] = useState(true);
 
   useEffect(() => {
+    if (!voiceCapable) {
+      setError('Voice is not configured');
+      onConnectionChange?.('disabled');
+      return;
+    }
+
     let active = true;
     const init = async () => {
       try {
-        const capRes = await fetch('/api/capabilities');
-        if (capRes.ok) {
-          const caps = (await capRes.json()) as {
-            voice?: boolean;
-            transcription?: boolean;
-          };
-          if (active) setTranscriptionEnabled(Boolean(caps.transcription));
-          if (!caps.voice) {
-            if (active) setError('Voice is not configured');
-            return;
-          }
-        }
-
         const res = await fetch('/api/livekit/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ roomId }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to get token');
+        if (!res.ok) throw new Error(data.error || 'Failed to get voice token');
         if (active) setToken(data.token);
       } catch (err) {
-        if (active) setError((err as Error).message);
+        if (active) {
+          setError((err as Error).message);
+          onConnectionChange?.('error');
+        }
       }
     };
     void init();
     return () => {
       active = false;
     };
-  }, [roomId]);
+  }, [roomId, voiceCapable, onConnectionChange]);
 
+  // Even when voice is disabled, transcription consent state is respected (zero audio sent without LiveKit mic)
   if (error) {
     return (
-      <div className="text-muted p-4 text-center text-sm">
-        Voice unavailable: {error === 'Feature not configured' ? 'LiveKit keys missing' : error}
+      <div className="space-y-2 p-4">
+        <div className="flex items-center justify-between">
+          <span className="text-fg text-sm font-medium">Voice Chat</span>
+          <Badge tone="neutral">Offline</Badge>
+        </div>
+        <p className="text-muted text-xs">
+          {error === 'Feature not configured' || error === 'Voice is not configured'
+            ? 'Voice unavailable (LiveKit keys not configured).'
+            : `Voice unavailable: ${error}`}
+        </p>
       </div>
     );
   }
+
   if (!token) {
     return <div className="text-muted p-4 text-center text-sm">Connecting voice...</div>;
   }
@@ -77,86 +104,104 @@ export function VoicePanel({ roomId, timerState }: { roomId: string; timerState:
       video={false}
     >
       <RoomAudioRenderer />
-      <VoiceControls timerState={timerState} transcriptionEnabled={transcriptionEnabled} />
+      <VoiceControls
+        timerState={timerState}
+        activeSession={activeSession}
+        focusMode={focusMode}
+        transcriptionCapable={transcriptionCapable}
+        onMicStateChange={onMicStateChange}
+        onConnectionChange={onConnectionChange}
+      />
     </LiveKitRoom>
   );
 }
 
-import { ConsentDialog } from './ConsentDialog';
-
 function VoiceControls({
   timerState,
-  transcriptionEnabled,
+  activeSession,
+  focusMode,
+  transcriptionCapable,
+  onMicStateChange,
+  onConnectionChange,
 }: {
   timerState: RoomTimerState;
-  transcriptionEnabled: boolean;
+  activeSession: Session | null;
+  focusMode: boolean;
+  transcriptionCapable: boolean;
+  onMicStateChange?: (micOn: boolean, speaking: boolean) => void;
+  onConnectionChange?: (state: string) => void;
 }) {
   const { localParticipant } = useLocalParticipant();
   const isSpeaking = useIsSpeaking(localParticipant);
-  const state = useConnectionState();
+  const connState = useConnectionState();
+  const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({
+    kind: 'audioinput',
+  });
 
   const [consentOpen, setConsentOpen] = useState(false);
-  const [consented, setConsented] = useState(false);
+  const [consentedSessionId, setConsentedSessionId] = useState<string | null>(null);
+  const [declinedSessionIds, setDeclinedSessionIds] = useState<Record<string, boolean>>({});
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const promptedRef = useRef<Record<string, boolean>>({});
 
-  const isFocusing = timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
-  const sessionId = (timerState.timer as unknown as { session_id?: string })?.session_id;
-
+  const isFocusing =
+    focusMode && timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
   const isBreak = timerState.timer?.phase === 'break';
   const micOn = localParticipant.isMicrophoneEnabled;
 
-  const [sessionStart, setSessionStart] = useState<number | null>(null);
+  useEffect(() => {
+    onConnectionChange?.(connState);
+  }, [connState, onConnectionChange]);
 
   useEffect(() => {
-    if (!sessionId) {
-      setSessionStart(null);
+    onMicStateChange?.(micOn && !isFocusing, isSpeaking && micOn && !isFocusing);
+  }, [micOn, isSpeaking, isFocusing, onMicStateChange]);
+
+  // Prompt every member once when a transcription-enabled session starts or on mid-session join
+  useEffect(() => {
+    if (!activeSession || !activeSession.transcription_on || !transcriptionCapable) {
+      setIsTranscribing(false);
+      setConsentOpen(false);
       return;
     }
-    const fetchSessionStart = async () => {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from('sessions')
-        .select('started_at')
-        .eq('id', sessionId)
-        .single();
-      if (data?.started_at) {
-        setSessionStart(new Date(data.started_at).getTime());
-      }
-    };
-    void fetchSessionStart();
-  }, [sessionId]);
+    const sid = activeSession.id;
+    if (!promptedRef.current[sid] && consentedSessionId !== sid && !declinedSessionIds[sid]) {
+      promptedRef.current[sid] = true;
+      setConsentOpen(true);
+    }
+  }, [activeSession, transcriptionCapable, consentedSessionId, declinedSessionIds]);
 
-  // AI Transcription capture loop
+  const sessionId = activeSession?.id ?? null;
+  const sessionStart = activeSession ? new Date(activeSession.started_at).getTime() : null;
+
+  // Break-only AI transcription capture loop (30s chunks).
+  // Declined users never reach this effect (isTranscribing stays false -> zero audio sent).
   useEffect(() => {
-    if (!isTranscribing || !sessionId || !isBreak || !micOn) return;
-    let active = true;
-    let mediaRecorder: MediaRecorder | null = null;
-    let interval: ReturnType<typeof setInterval>;
+    if (!isTranscribing || !sessionId || !sessionStart || !isBreak || !micOn) return;
+    if (consentedSessionId !== sessionId || declinedSessionIds[sessionId]) return;
 
     const trackPub = localParticipant.getTrackPublication(Track.Source.Microphone);
     const mediaStreamTrack = trackPub?.track?.mediaStreamTrack;
+    if (!mediaStreamTrack) return;
 
-    if (!mediaStreamTrack || !sessionStart) return;
+    let active = true;
+    let mediaRecorder: MediaRecorder | null = null;
     const stream = new MediaStream([mediaStreamTrack]);
 
     const startRecordingChunk = () => {
-      if (!stream || !active) return;
-
+      if (!active) return;
       const thisChunkStart = timerState.serverNow();
-
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
         : 'audio/mp4';
 
       mediaRecorder = new MediaRecorder(stream, { mimeType });
-
       mediaRecorder.ondataavailable = async (e) => {
         if (e.data.size > 0 && active) {
-          const currentOffset = computeCaptureOffset(thisChunkStart, sessionStart);
-
+          const offsetSeconds = Math.max(0, computeCaptureOffset(thisChunkStart, sessionStart));
           const formData = new FormData();
           formData.append('audio', e.data);
-          formData.append('offsetSeconds', String(currentOffset));
+          formData.append('offsetSeconds', String(offsetSeconds));
           try {
             await fetch(`/api/sessions/${sessionId}/transcribe`, {
               method: 'POST',
@@ -167,37 +212,39 @@ function VoiceControls({
           }
         }
       };
-
-      mediaRecorder.start(); // NO TIMESLICE, self-contained decodable file
+      mediaRecorder.start();
     };
 
-    const initCapture = () => {
-      if (!active) return;
-      startRecordingChunk();
-
-      interval = setInterval(() => {
-        if (mediaRecorder && mediaRecorder.state === 'recording') {
-          mediaRecorder.stop(); // Triggers ondataavailable
-        }
-        if (active) {
-          startRecordingChunk(); // Start next 30s chunk
-        }
-      }, 30000);
-    };
-
-    initCapture();
+    startRecordingChunk();
+    const interval = setInterval(() => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+      if (active) {
+        startRecordingChunk();
+      }
+    }, 30_000);
 
     return () => {
       active = false;
       clearInterval(interval);
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop(); // The in-flight chunk is discarded intentionally or finalized on unmount/mute
+        mediaRecorder.stop();
       }
-      // Note: We do NOT stop the stream tracks because they are managed by LiveKit
     };
-  }, [isTranscribing, sessionId, isBreak, micOn, localParticipant, timerState, sessionStart]);
+  }, [
+    isTranscribing,
+    sessionId,
+    sessionStart,
+    isBreak,
+    micOn,
+    consentedSessionId,
+    declinedSessionIds,
+    localParticipant,
+    timerState,
+  ]);
 
-  // Focus mode force-mute
+  // Focus mode force-mute (client-enforced; never auto-unmutes when break begins)
   useEffect(() => {
     if (isFocusing && localParticipant.isMicrophoneEnabled) {
       void localParticipant.setMicrophoneEnabled(false);
@@ -206,34 +253,41 @@ function VoiceControls({
   }, [isFocusing, localParticipant]);
 
   const handleAcceptConsent = () => {
-    setConsented(true);
+    if (sessionId) {
+      setConsentedSessionId(sessionId);
+      setDeclinedSessionIds((prev) => ({ ...prev, [sessionId]: false }));
+      setIsTranscribing(true);
+    }
     setConsentOpen(false);
-    setIsTranscribing(true);
   };
 
   const handleDeclineConsent = () => {
-    setConsented(false);
-    setConsentOpen(false);
-    setIsTranscribing(false);
-  };
-
-  const handleStartTranscription = () => {
-    if (consented) {
-      setIsTranscribing(true);
-    } else {
-      setConsentOpen(true);
+    if (sessionId) {
+      setDeclinedSessionIds((prev) => ({ ...prev, [sessionId]: true }));
     }
+    setIsTranscribing(false);
+    setConsentOpen(false);
+    toast.info('Joined without transcription. Zero audio will be transcribed.');
   };
 
   const handleStopTranscription = () => {
+    if (sessionId) {
+      setDeclinedSessionIds((prev) => ({ ...prev, [sessionId]: true }));
+    }
     setIsTranscribing(false);
-    toast.info('Transcription stopped.');
+    toast.info('Your transcription has been stopped.');
   };
 
   const toggleMic = () => {
     if (isFocusing) return;
     void localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled);
   };
+
+  const micTooltip = isFocusing
+    ? `Focus block: voice returns in ${formatClock(timerState.remaining)}`
+    : micOn
+      ? 'Mute microphone'
+      : 'Unmute microphone';
 
   return (
     <>
@@ -242,69 +296,78 @@ function VoiceControls({
         onAccept={handleAcceptConsent}
         onDecline={handleDeclineConsent}
       />
-      <div className="flex flex-col gap-2 p-4">
-        <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex flex-col gap-1">
             <span className="text-fg text-sm font-medium">Voice Chat</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Badge
-                tone={state === 'connected' ? 'success' : 'neutral'}
+                tone={connState === 'connected' ? 'success' : 'neutral'}
                 dot
-                pulse={state === 'connected'}
+                pulse={connState === 'connected'}
               >
-                {state}
+                {connState}
               </Badge>
               {isTranscribing && (
-                <Badge tone="accent" dot pulse>
+                <Badge tone="danger" dot pulse>
                   Transcribing
                 </Badge>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {isTranscribing ? (
+          <div className="flex items-center gap-1.5">
+            {isTranscribing && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleStopTranscription}
-                className="text-muted hover:text-warn text-xs"
+                className="text-danger hover:text-danger text-xs"
               >
-                Stop AI
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleStartTranscription}
-                disabled={!sessionId || !transcriptionEnabled}
-                title={
-                  !transcriptionEnabled
-                    ? 'Transcription is not configured on this server'
-                    : !sessionId
-                      ? 'Start a study session first'
-                      : 'Start break-only AI transcription'
-                }
-                className="text-muted hover:text-accent text-xs"
-              >
-                Start AI
+                <Radio className="mr-1 size-3" />
+                Stop my transcription
               </Button>
             )}
-            <Button
-              variant={isFocusing ? 'outline' : micOn ? 'cyan' : 'ghost'}
-              size="icon"
-              onClick={toggleMic}
-              disabled={isFocusing}
-              title={isFocusing ? 'Muted during focus block' : micOn ? 'Mute mic' : 'Unmute mic'}
-              className={
-                micOn && !isFocusing && isSpeaking ? 'shadow-[var(--shadow-glow-cyan)]' : ''
-              }
-            >
-              {micOn ? <Mic /> : <MicOff />}
-            </Button>
+            <Tooltip content={micTooltip} side="top">
+              <Button
+                variant={isFocusing ? 'outline' : micOn ? 'cyan' : 'ghost'}
+                size="icon"
+                onClick={toggleMic}
+                disabled={isFocusing}
+                aria-label={micTooltip}
+                className={cn(
+                  'min-h-11 min-w-11',
+                  micOn && !isFocusing && isSpeaking && 'shadow-[var(--shadow-glow-cyan)]',
+                )}
+              >
+                {micOn ? <Mic /> : <MicOff />}
+              </Button>
+            </Tooltip>
           </div>
         </div>
+
+        {devices.length > 0 && (
+          <label className="flex flex-col gap-1">
+            <span className="label-mono">Microphone</span>
+            <select
+              aria-label="Select microphone input"
+              value={activeDeviceId}
+              onChange={(e) => void setActiveMediaDevice(e.target.value)}
+              className="border-border bg-surface-2 text-fg focus:border-accent h-9 w-full rounded-[var(--radius-md)] border px-2.5 text-xs outline-none"
+            >
+              {devices.map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label || `Microphone (${d.deviceId.slice(0, 6)})`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
     </>
   );
+}
+
+function cn(...parts: Array<string | false | null | undefined>) {
+  return parts.filter(Boolean).join(' ');
 }
