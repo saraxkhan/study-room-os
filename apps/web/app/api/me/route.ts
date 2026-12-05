@@ -20,6 +20,12 @@ const PatchBody = z.object({
     .regex(/^#[0-9a-f]{6}$/i)
     .optional(),
   avatar_url: z.string().url().nullable().optional(),
+  leaderboard_opt_in: z.boolean().optional(),
+  theme_pref: z.enum(['dark', 'light', 'warm']).optional(),
+  accent_pref: z.enum(['indigo', 'emerald', 'amber', 'rose', 'cyan']).optional(),
+  avatar_frame: z.enum(['none', 'aurora', 'gold', 'emerald']).optional(),
+  locale: z.enum(['en', 'hi']).optional(),
+  onboarding_completed: z.boolean().optional(),
   notification_prefs: z
     .object({
       invites_enabled: z.boolean().optional(),
@@ -79,6 +85,16 @@ export const PATCH = route(async (req) => {
   }
   if (body.color !== undefined) profileUpdates.color = body.color;
   if (body.avatar_url !== undefined) profileUpdates.avatar_url = body.avatar_url;
+  if (body.leaderboard_opt_in !== undefined) {
+    profileUpdates.leaderboard_opt_in = body.leaderboard_opt_in;
+  }
+  if (body.theme_pref !== undefined) profileUpdates.theme_pref = body.theme_pref;
+  if (body.accent_pref !== undefined) profileUpdates.accent_pref = body.accent_pref;
+  if (body.avatar_frame !== undefined) profileUpdates.avatar_frame = body.avatar_frame;
+  if (body.locale !== undefined) profileUpdates.locale = body.locale;
+  if (body.onboarding_completed !== undefined) {
+    profileUpdates.onboarding_completed = body.onboarding_completed;
+  }
 
   let updatedProfile: Profile | null = null;
   if (Object.keys(profileUpdates).length > 0) {

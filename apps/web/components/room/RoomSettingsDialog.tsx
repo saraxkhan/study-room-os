@@ -36,6 +36,8 @@ export function RoomSettingsDialog({
   const [visibility, setVisibility] = useState<RoomVisibility>(room.visibility);
   const [weeklyGoalMinutes, setWeeklyGoalMinutes] = useState(room.weekly_goal_minutes);
   const [requireCardApproval, setRequireCardApproval] = useState(room.require_card_approval);
+  const [emoji, setEmoji] = useState(room.emoji || '📚');
+  const [bannerColor, setBannerColor] = useState(room.banner_color || '#6366f1');
   const [members, setMembers] = useState<RoomMemberInfo[]>([]);
   const [saving, setSaving] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -51,6 +53,8 @@ export function RoomSettingsDialog({
     setVisibility(room.visibility);
     setWeeklyGoalMinutes(room.weekly_goal_minutes);
     setRequireCardApproval(room.require_card_approval);
+    setEmoji(room.emoji || '📚');
+    setBannerColor(room.banner_color || '#6366f1');
     setConfirmDelete(false);
 
     void (async () => {
@@ -81,6 +85,8 @@ export function RoomSettingsDialog({
           visibility,
           weeklyGoalMinutes,
           requireCardApproval,
+          emoji: emoji.trim() || '📚',
+          bannerColor,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -185,6 +191,28 @@ export function RoomSettingsDialog({
               maxLength={80}
               required
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="room-emoji">Room Emoji</Label>
+              <Input
+                id="room-emoji"
+                value={emoji}
+                onChange={(e) => setEmoji(e.target.value)}
+                maxLength={8}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="room-banner">Banner Accent</Label>
+              <input
+                id="room-banner"
+                type="color"
+                value={bannerColor}
+                onChange={(e) => setBannerColor(e.target.value)}
+                className="border-border h-10 w-full cursor-pointer rounded-[var(--radius-md)] border bg-transparent p-1"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

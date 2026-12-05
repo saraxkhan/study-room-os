@@ -39,8 +39,8 @@ export const viewport: Viewport = {
   colorScheme: 'dark light',
 };
 
-// Applied before paint to avoid a theme flash.
-const themeScript = `(()=>{try{var t=localStorage.getItem('sro-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}})()`;
+// Applied before paint to avoid a theme/accent flash.
+const themeScript = `(()=>{try{var t=localStorage.getItem('sro-theme');var a=localStorage.getItem('sro-accent');document.documentElement.dataset.theme=(t==='light'||t==='warm')?t:'dark';if(a){document.documentElement.dataset.accent=a;}}catch(e){document.documentElement.dataset.theme='dark'}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

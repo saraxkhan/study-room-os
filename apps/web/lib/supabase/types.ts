@@ -34,6 +34,11 @@ type Table<Row, Required extends keyof Row = never> = {
   Relationships: [];
 };
 
+export type ThemePref = 'dark' | 'light' | 'warm';
+export type AccentPref = 'indigo' | 'emerald' | 'amber' | 'rose' | 'cyan';
+export type AvatarFrame = 'none' | 'aurora' | 'gold' | 'emerald';
+export type LocalePref = 'en' | 'hi';
+
 export type Profile = {
   id: string;
   display_name: string;
@@ -48,6 +53,13 @@ export type Profile = {
   show_activity: boolean;
   weekly_goal_minutes: number;
   streak_freezes: number;
+  xp: number;
+  leaderboard_opt_in: boolean;
+  theme_pref: ThemePref;
+  accent_pref: AccentPref;
+  avatar_frame: AvatarFrame;
+  locale: LocalePref;
+  onboarding_completed: boolean;
   created_at: string;
 };
 
@@ -65,6 +77,8 @@ export type Room = {
   weekly_goal_minutes: number;
   duo_pair_key: string | null;
   require_card_approval: boolean;
+  emoji: string;
+  banner_color: string;
   created_at: string;
 };
 
@@ -337,6 +351,23 @@ export type UserReport = {
   created_at: string;
 };
 
+export type UserAchievement = {
+  user_id: string;
+  achievement_id: string;
+  unlocked_at: string;
+};
+
+export type LeaderboardEntry = {
+  user_id: string;
+  display_name: string;
+  handle: string | null;
+  avatar_url: string | null;
+  color: string;
+  avatar_frame: AvatarFrame;
+  xp: number;
+  weekly_focus_seconds: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -375,6 +406,7 @@ export type Database = {
       notification_prefs: Table<NotificationPrefs, 'user_id'>;
       push_subscriptions: Table<PushSubscriptionRow, 'user_id' | 'endpoint' | 'p256dh' | 'auth'>;
       user_reports: Table<UserReport, 'reporter_id' | 'reason'>;
+      user_achievements: Table<UserAchievement, 'user_id' | 'achievement_id'>;
     };
     Views: {
       daily_focus: {
@@ -397,6 +429,10 @@ export type Database = {
       search_study_content: {
         Args: { p_query: string; p_limit?: number };
         Returns: SearchStudyHit[];
+      };
+      get_friends_weekly_leaderboard: {
+        Args: Record<string, never>;
+        Returns: LeaderboardEntry[];
       };
     };
     Enums: Record<string, never>;

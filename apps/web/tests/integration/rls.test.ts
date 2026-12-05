@@ -411,4 +411,16 @@ describe.skipIf(!isDbAvailable)('RLS Integration (All Tables)', () => {
     });
     expect(searchB ?? []).toEqual([]);
   });
+
+  it('enforces Phase E RLS on user_achievements and friends-only opt-in leaderboard', async () => {
+    // User B cannot write directly to user_achievements (service role only)
+    const { error: achInsertErr } = await clientB
+      .from('user_achievements')
+      .insert({ user_id: userBId, achievement_id: 'first_session' });
+    expect(achInsertErr).not.toBeNull();
+
+    // When user B is NOT opted in, leaderboard RPC returns empty
+    const { data: lbEmpty } = await clientB.rpc('get_friends_weekly_leaderboard');
+    expect(lbEmpty ?? []).toEqual([]);
+  });
 });

@@ -86,3 +86,13 @@ Short ADR-style log of non-obvious decisions, trade-offs, and rejected alternati
   3. Build `AnalyticsCharts.tsx` with responsive SVG visualizations instead of pulling in heavy charting libraries (`recharts`/`chart.js`), keeping client bundles small.
   4. Store room study materials (`room_files` metadata + `room-files` Storage bucket with `10 MB` per-file cap) and sync viewer page/material selection over a Supabase Realtime Broadcast channel (`room:${roomId}:materials`) so all members view the same slide/page in real time; defer `pdfjs-dist` worker bundling to keep initial bundle minimal (browser native `<iframe src={signedUrl}>` renders PDFs natively).
 - **Alternatives rejected:** Re-adding OpenAI/Anthropic SDKs (bundle/dependency bloat); bundling `pdfjs-dist` worker assets on Vercel Hobby without need; Chart.js/Recharts dependency overhead.
+
+### ADR-011: Phase E Calm Engagement, Self-Hosted Web Audio Ambient Soundscapes & Zero-Rewrite i18n
+
+- **Date:** 2026-12-05 (Phase E)
+- **Context:** Phase E requires optional ambient soundscapes without copyright/licensing exposure, an opt-in friends-only leaderboard, dark/light/warm themes with reduced motion, and `en`/`hi` internationalization without breaking `/r/<slug>` invite URLs or Supabase OAuth redirects.
+- **Decision:**
+  1. Generate rain, white noise, brown noise, and a gentle warm chord pad locally via the browser Web Audio API (`AmbientSoundPanel.tsx`), ensuring 100% self-hosted original synthesis, zero audio royalties/licensing dependencies, and zero audio leaked onto LiveKit voice tracks.
+  2. Enforce leaderboard privacy inside SQL (`get_friends_weekly_leaderboard()` `security definer` RPC), requiring both the caller and each returned friend to have `leaderboard_opt_in = true`, an accepted non-blocked friendship, and `show_activity = true`.
+  3. Implement `en` + `hi` translations via an `I18nProvider` dictionary context + `<html lang>` switching and RTL-safe CSS logical properties (`insetInlineStart`, flex gaps) instead of URL-prefix locale routing (`/en/...`, `/hi/...`), keeping invite links (`/r/<slug>`), friend links (`/f/<token>`), and OAuth callbacks uniform across locales.
+- **Alternatives rejected:** Bundling third-party MP3 ambient audio files (licensing risk & asset bloat); URL-prefix i18n middleware rewrites (breaks compact `/r/<slug>` sharing UX).

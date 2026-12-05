@@ -1,4 +1,12 @@
 import { cn, initials } from '@/lib/utils';
+import type { AvatarFrame } from '@/lib/supabase/types';
+
+const FRAME_CLASSES: Record<AvatarFrame, string> = {
+  none: 'ring-bg ring-2',
+  aurora: 'ring-2 ring-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.5)]',
+  gold: 'ring-2 ring-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.5)]',
+  emerald: 'ring-2 ring-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.5)]',
+};
 
 export function Avatar({
   name,
@@ -6,6 +14,7 @@ export function Avatar({
   src,
   size = 32,
   speaking,
+  frame = 'none',
   className,
 }: {
   name: string;
@@ -13,13 +22,15 @@ export function Avatar({
   src?: string | null;
   size?: number;
   speaking?: boolean;
+  frame?: AvatarFrame;
   className?: string;
 }) {
   return (
     <span
       title={name}
       className={cn(
-        'ring-bg relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold text-[#0a0a0f] ring-2',
+        'relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold text-[#0a0a0f]',
+        FRAME_CLASSES[frame] ?? FRAME_CLASSES.none,
         speaking && 'animate-pulse-ring',
         className,
       )}

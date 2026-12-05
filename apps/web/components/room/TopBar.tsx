@@ -78,8 +78,15 @@ export function TopBar({
           <ArrowLeft className="size-4" />
         </Link>
 
-        <h1 className="text-fg truncate text-sm font-semibold tracking-tight sm:text-base">
-          {room.name}
+        <h1 className="text-fg flex min-w-0 items-center gap-2 truncate text-sm font-semibold tracking-tight sm:text-base">
+          <span
+            aria-hidden="true"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-sm"
+            style={{ backgroundColor: `${room.banner_color || '#6366f1'}26` }}
+          >
+            {room.emoji || '📚'}
+          </span>
+          <span className="truncate">{room.name}</span>
         </h1>
 
         <Button

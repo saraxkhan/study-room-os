@@ -4,6 +4,8 @@ import { notFound, parseJson, route, uuid } from '@/lib/api';
 import { requireMember } from '@/lib/auth/requireMember';
 import { transition, type TimerRow } from '@/lib/timer/compute';
 import { utcDay } from '@/lib/streaks';
+import { calculateFocusXp } from '@/lib/gamification/xp';
+import { awardXpAndEvaluateAchievements } from '@/lib/gamification/achievements';
 
 const Body = z.object({
   action: z.enum(['start', 'pause', 'resume', 'skip', 'reset', 'advance']),
@@ -87,7 +89,18 @@ export const POST = route<Ctx>(async (req, { params }) => {
       day,
       focus_seconds: result.completedFocusSeconds,
     }));
-    if (rows.length > 0) sideEffects.push(admin.from('focus_logs').insert(rows));
+    if (rows.length > 0) {
+      sideEffects.push(admin.from('focus_logs').insert(rows));
+      const xpEarned = calculateFocusXp({
+        focusSeconds: result.completedFocusSeconds,
+        coStudyFriendsCount: Math.max(0, rows.length - 1),
+      });
+      for (const row of rows) {
+        sideEffects.push(
+          awardXpAndEvaluateAchievements(admin, row.user_id, xpEarned).catch(() => null),
+        );
+      }
+    }
   }
 
   const results = await Promise.all(sideEffects);

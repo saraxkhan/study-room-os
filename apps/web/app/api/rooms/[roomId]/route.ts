@@ -14,6 +14,11 @@ const PatchBody = z.object({
   visibility: z.enum(['private', 'friends', 'link']).optional(),
   weeklyGoalMinutes: z.number().int().min(30).max(10080).optional(),
   requireCardApproval: z.boolean().optional(),
+  emoji: z.string().trim().min(1).max(8).optional(),
+  bannerColor: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
 });
 
 type Ctx = { params: Promise<{ roomId: string }> };
@@ -81,6 +86,8 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
   if (body.requireCardApproval !== undefined) {
     updates.require_card_approval = body.requireCardApproval;
   }
+  if (body.emoji !== undefined) updates.emoji = body.emoji;
+  if (body.bannerColor !== undefined) updates.banner_color = body.bannerColor;
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: 'No fields to update' }, { status: 400 });

@@ -28,6 +28,7 @@ import { ScheduleDialog } from './ScheduleDialog';
 import { MaterialViewer } from './MaterialViewer';
 import { AiAssistantPanel } from './AiAssistantPanel';
 import { LiveQuizPanel } from './LiveQuizPanel';
+import { AmbientSoundPanel } from './AmbientSoundPanel';
 import { PresenceHeartbeat } from '@/components/social/PresenceHeartbeat';
 import { publicEnv } from '@/lib/env';
 import type { Profile, Room, RoomMember, Session } from '@/lib/supabase/types';
@@ -80,6 +81,7 @@ export default function RoomLayout({
   const [endSessionOpen, setEndSessionOpen] = useState(false);
 
   const [micOn, setMicOn] = useState(false);
+  const [silentMode, setSilentMode] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voiceConn, setVoiceConn] = useState('connecting');
   const [notesStatus, setNotesStatus] = useState<YDocStatus>('connecting');
@@ -258,6 +260,7 @@ export default function RoomLayout({
       timerState={timerState}
       activeSession={activeSession}
       focusMode={room.focus_mode}
+      silentMode={silentMode}
       voiceCapable={capabilities.voice}
       transcriptionCapable={capabilities.transcription}
       onMicStateChange={handleMicStateChange}
@@ -312,11 +315,14 @@ export default function RoomLayout({
             {/* Keep VoicePanel mounted so switching tabs never disconnects audio */}
             <div
               className={cn(
-                'bg-surface h-full overflow-y-auto p-2',
+                'bg-surface h-full space-y-4 overflow-y-auto p-2',
                 mobileTab !== 'voice' && 'hidden',
               )}
             >
               {voiceNode}
+              <div className="px-2">
+                <AmbientSoundPanel silentMode={silentMode} onSilentModeChange={setSilentMode} />
+              </div>
               <div className="mt-4 px-2">
                 <RoomStats roomId={room.id} />
               </div>
@@ -430,6 +436,8 @@ export default function RoomLayout({
               </div>
 
               <RoomStats roomId={room.id} />
+
+              <AmbientSoundPanel silentMode={silentMode} onSilentModeChange={setSilentMode} />
 
               <SharedTodoPanel roomId={room.id} />
 

@@ -11,6 +11,10 @@ import { UserHeatmap } from '@/components/dashboard/UserHeatmap';
 import { JoinWithCodeForm } from '@/components/dashboard/JoinWithCodeForm';
 import { WeeklyGoalCard } from '@/components/dashboard/WeeklyGoalCard';
 import { StudySearchBar } from '@/components/dashboard/StudySearchBar';
+import { AchievementsCard } from '@/components/dashboard/AchievementsCard';
+import { FriendsLeaderboardCard } from '@/components/dashboard/FriendsLeaderboardCard';
+import { ConfettiBurst } from '@/components/ConfettiBurst';
+import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 import { FriendsPanel } from '@/components/social/FriendsPanel';
 import { NotificationBell } from '@/components/social/NotificationBell';
 import { PresenceHeartbeat } from '@/components/social/PresenceHeartbeat';
@@ -26,6 +30,8 @@ type RoomRow = {
   slug: string;
   kind: 'group' | 'duo';
   visibility: 'private' | 'friends' | 'link';
+  emoji: string;
+  banner_color: string;
   created_at: string;
   room_members: { role: string; joined_at: string }[];
 };
@@ -49,11 +55,14 @@ export default async function DashboardPage() {
     { data: focusData },
     { data: dueCards },
     reviewedWeekRes,
+    { data: unlockedAchievements },
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
     supabase
       .from('rooms')
-      .select('id, name, slug, kind, visibility, created_at, room_members!inner(role, joined_at)')
+      .select(
+        'id, name, slug, kind, visibility, emoji, banner_color, created_at, room_members!inner(role, joined_at)',
+      )
       .eq('room_members.user_id', user.id)
       .order('created_at', { ascending: false }) as unknown as Promise<{ data: RoomRow[] | null }>,
     supabase.from('daily_focus').select('day, focus_seconds').eq('user_id', user.id),
@@ -63,6 +72,7 @@ export default async function DashboardPage() {
       .select('card_id', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .gte('last_reviewed_at', weekAgoIso),
+    supabase.from('user_achievements').select('achievement_id').eq('user_id', user.id),
   ]);
 
   const roomList = rooms ?? [];
@@ -142,8 +152,16 @@ export default async function DashboardPage() {
   const bestDayRow = weekFocusRows.sort((a, b) => b.focus_seconds - a.focus_seconds)[0];
   const userTz = profile?.timezone || 'UTC';
 
+  const goalMet = focusMinutesThisWeek >= (profile?.weekly_goal_minutes ?? 300);
+
   return (
     <div className="bg-bg text-fg min-h-dvh">
+      <ConfettiBurst active={goalMet} />
+      <OnboardingModal
+        initialOpen={Boolean(profile && !profile.onboarding_completed && roomList.length === 0)}
+        initialName={profile?.display_name ?? 'Student'}
+        initialTimezone={userTz}
+      />
       <PresenceHeartbeat status="online" />
       <header className="border-border/50 bg-surface/70 border-b backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -215,7 +233,7 @@ export default async function DashboardPage() {
               </p>
             </div>
             <div className="bg-accent-soft text-accent flex size-10 items-center justify-center rounded-lg">
-              <Flame className="size-5" />
+              <Flame className={streakInfo.current > 0 ? 'size-5 animate-pulse' : 'size-5'} />
             </div>
           </div>
 
@@ -246,6 +264,17 @@ export default async function DashboardPage() {
         </section>
 
         <UserHeatmap focusData={focusData ?? []} />
+
+        {/* XP, Achievements & Opt-In Friends Leaderboard */}
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <AchievementsCard
+              xp={profile?.xp ?? 0}
+              unlockedIds={(unlockedAchievements ?? []).map((a) => a.achievement_id)}
+            />
+          </div>
+          <FriendsLeaderboardCard initialOptedIn={Boolean(profile?.leaderboard_opt_in)} />
+        </section>
 
         {/* Friends + Upcoming Agenda */}
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -297,10 +326,14 @@ export default async function DashboardPage() {
 
                 return (
                   <Link key={room.id} href={`/room/${room.id}`}>
-                    <div className="panel hover:border-accent/50 group flex h-full cursor-pointer flex-col justify-between p-5 transition-colors">
+                    <div
+                      className="panel hover:border-accent/50 group flex h-full cursor-pointer flex-col justify-between overflow-hidden border-t-2 p-5 transition-colors"
+                      style={{ borderTopColor: room.banner_color || '#6366f1' }}
+                    >
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-fg group-hover:text-accent text-lg font-semibold transition-colors">
-                          {room.name}
+                        <h3 className="text-fg group-hover:text-accent flex items-center gap-2 text-lg font-semibold transition-colors">
+                          <span aria-hidden="true">{room.emoji || '📚'}</span>
+                          <span>{room.name}</span>
                         </h3>
                         <div className="flex gap-1">
                           {room.kind === 'duo' && <Badge tone="cyan">Duo</Badge>}

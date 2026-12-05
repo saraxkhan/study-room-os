@@ -26,6 +26,7 @@ export function VoicePanel({
   timerState,
   activeSession,
   focusMode,
+  silentMode = false,
   voiceCapable,
   transcriptionCapable,
   onMicStateChange,
@@ -35,6 +36,7 @@ export function VoicePanel({
   timerState: RoomTimerState;
   activeSession: Session | null;
   focusMode: boolean;
+  silentMode?: boolean;
   voiceCapable: boolean;
   transcriptionCapable: boolean;
   onMicStateChange?: (micOn: boolean, speaking: boolean) => void;
@@ -108,6 +110,7 @@ export function VoicePanel({
         timerState={timerState}
         activeSession={activeSession}
         focusMode={focusMode}
+        silentMode={silentMode}
         transcriptionCapable={transcriptionCapable}
         onMicStateChange={onMicStateChange}
         onConnectionChange={onConnectionChange}
@@ -120,6 +123,7 @@ function VoiceControls({
   timerState,
   activeSession,
   focusMode,
+  silentMode,
   transcriptionCapable,
   onMicStateChange,
   onConnectionChange,
@@ -127,6 +131,7 @@ function VoiceControls({
   timerState: RoomTimerState;
   activeSession: Session | null;
   focusMode: boolean;
+  silentMode: boolean;
   transcriptionCapable: boolean;
   onMicStateChange?: (micOn: boolean, speaking: boolean) => void;
   onConnectionChange?: (state: string) => void;
@@ -145,7 +150,8 @@ function VoiceControls({
   const promptedRef = useRef<Record<string, boolean>>({});
 
   const isFocusing =
-    focusMode && timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running';
+    silentMode ||
+    (focusMode && timerState.timer?.phase === 'focus' && timerState.timer?.status === 'running');
   const isBreak = timerState.timer?.phase === 'break';
   const micOn = localParticipant.isMicrophoneEnabled;
 
@@ -308,6 +314,7 @@ function VoiceControls({
               >
                 {connState}
               </Badge>
+              {silentMode && <Badge tone="neutral">Silent co-study</Badge>}
               {isTranscribing && (
                 <Badge tone="danger" dot pulse>
                   Transcribing

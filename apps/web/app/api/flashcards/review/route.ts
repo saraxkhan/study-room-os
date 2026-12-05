@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJson, route, uuid } from '@/lib/api';
 import { requireUser } from '@/lib/auth/requireMember';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getScheduler } from '@/lib/srs/scheduler';
+import { calculateReviewXp } from '@/lib/gamification/xp';
+import { awardXpAndEvaluateAchievements } from '@/lib/gamification/achievements';
 import type { Grade } from '@/lib/srs/sm2';
 
 const Body = z.object({
@@ -80,6 +83,14 @@ export const POST = route(async (req) => {
     grade,
     reviewed_at: nowIso,
   });
+
+  // Calm XP + idempotent achievements (non-blocking)
+  try {
+    const admin = createAdminClient();
+    await awardXpAndEvaluateAchievements(admin, user.id, calculateReviewXp(1));
+  } catch {
+    // non-fatal
+  }
 
   return NextResponse.json({ progress: result, previousProgress: progress ?? null });
 });

@@ -138,3 +138,32 @@ pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm 
 - ✅ `pnpm security:check` (177 files), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` (`apps/collab`: 7/7, `apps/web`: 85/85 unit tests; 8 RLS skipped locally), and `pnpm build` all pass.
 - ✅ 200-card CSV import & Anki TSV parsing, near-duplicate skipping, leech detection, analytics calculations, AI quota guard, and quiz schema validation unit-tested.
 - ⚠️ Live Postgres FTS (`search_study_content`) and `rls.test.ts` execution remain gated on Supabase CLI/Docker (see `HUMAN_TODO.md`).
+
+---
+
+## Phase E — Engagement & Delight (Completed — 2026-12-05)
+
+### What Shipped
+
+- **Migrations & Types:**
+  - `supabase/migrations/20261205000400_phase_e_engagement.sql` (`profiles.xp`, `leaderboard_opt_in`, `theme_pref`, `accent_pref`, `avatar_frame`, `locale`, `onboarding_completed`; `rooms.emoji` & `banner_color`; `user_achievements` + RLS; `get_friends_weekly_leaderboard()` RPC enforcing friends-only opt-in & blocking checks)
+  - Regenerated `supabase/ALL_MIGRATIONS.sql` and updated `apps/web/lib/supabase/types.ts`
+- **XP, Achievements & Friends Leaderboard:**
+  - `apps/web/lib/gamification/xp.ts` (`calculateFocusXp`, `calculateReviewXp`, `levelForXp` monotonic non-decay curve)
+  - `apps/web/lib/gamification/achievements.ts` (`ACHIEVEMENTS`, `evaluateAchievementIds`, `awardXpAndEvaluateAchievements` idempotent upsert)
+  - Wired into `/api/rooms/[roomId]/timer` focus completions and `/api/flashcards/review`
+  - `/api/leaderboard`, `AchievementsCard.tsx`, and `FriendsLeaderboardCard.tsx` on `/dashboard`
+- **Ambient Sounds, Customization & Micro-Interactions:**
+  - `AmbientSoundPanel.tsx` (local Web Audio synthesized Rain, White Noise, Brown Noise, Warm Pad + volume + Silent co-study mode wired into `VoicePanel.tsx` & `RoomLayout.tsx`)
+  - `globals.css`, `layout.tsx`, `ThemeToggle.tsx`, `Avatar.tsx`, `ProfileSettingsForm.tsx`, `RoomSettingsDialog.tsx`, `TopBar.tsx` (dark/light/warm themes, 5 accent colors, achievement avatar frames, room emoji & banner color, `@media (prefers-reduced-motion: reduce)`)
+  - `ConfettiBurst.tsx` (goal-met confetti honoring `prefers-reduced-motion`)
+- **Onboarding & i18n:**
+  - `OnboardingModal.tsx` (3-step tour with Skip + `/api/onboarding/sample` Demo Study Room with starter flashcards)
+  - `apps/web/lib/i18n/messages.ts` & `I18nProvider.tsx` (`en` & `hi` switcher, RTL-safe logical utilities)
+- **Tests:** `apps/web/tests/unit/phase-e-engagement.test.ts` (5 tests), expanded `apps/web/tests/integration/rls.test.ts`, fixed CommonJS `web-push` import warning in `lib/push/sendPush.ts`
+
+### Acceptance Criteria
+
+- ✅ `pnpm security:check` (186 files), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` (`apps/collab`: 7/7, `apps/web`: 90/90 unit tests; 9 RLS skipped locally), and `pnpm build` all pass with zero warnings on `sendPush.ts`.
+- ✅ XP calculations, achievement evaluation, idempotent award handling, and `en`/`hi` dictionary lookups unit-tested.
+- ⚠️ Live Postgres execution of `get_friends_weekly_leaderboard()` and `user_achievements` RLS remains gated on Supabase CLI/Docker (see `HUMAN_TODO.md`).

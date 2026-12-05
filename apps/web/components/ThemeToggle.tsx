@@ -1,18 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Coffee, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { ThemePref } from '@/lib/supabase/types';
+
+const THEMES: ThemePref[] = ['dark', 'light', 'warm'];
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<ThemePref>('dark');
 
   useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+    const cur = document.documentElement.dataset.theme;
+    setTheme(cur === 'light' || cur === 'warm' ? cur : 'dark');
   }, []);
 
   const toggle = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
+    const idx = THEMES.indexOf(theme);
+    const next = THEMES[(idx + 1) % THEMES.length]!;
     setTheme(next);
     document.documentElement.dataset.theme = next;
     try {
@@ -28,9 +33,10 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon-sm"
       onClick={toggle}
-      aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+      aria-label={`Theme: ${theme}. Click to cycle dark, light, warm.`}
+      title={`Theme: ${theme}`}
     >
-      {theme === 'dark' ? <Sun /> : <Moon />}
+      {theme === 'dark' ? <Moon /> : theme === 'light' ? <Sun /> : <Coffee />}
     </Button>
   );
 }
