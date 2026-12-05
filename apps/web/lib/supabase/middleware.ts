@@ -2,7 +2,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import type { Database } from './types';
 
-const PROTECTED = [/^\/dashboard/, /^\/room\//, /^\/study/, /^\/report\//, /^\/settings/];
+const PROTECTED = [
+  /^\/dashboard/,
+  /^\/room\//,
+  /^\/study/,
+  /^\/report\//,
+  /^\/settings/,
+  /^\/analytics/,
+];
 
 /** Refreshes the auth session cookie on every request and guards private routes. */
 export async function updateSession(request: NextRequest) {

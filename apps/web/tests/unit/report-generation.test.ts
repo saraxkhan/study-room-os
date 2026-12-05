@@ -10,6 +10,8 @@ vi.mock('@/lib/env.server', () => ({
     GEMINI_API_KEY: 'test-gemini',
     AI_MODEL: 'gemini-2.5-flash',
     TRANSCRIBE_MODEL: 'whisper-large-v3-turbo',
+    AI_DAILY_USER_CAP: 40,
+    AI_DAILY_ROOM_CAP: 120,
   },
 }));
 
@@ -180,6 +182,35 @@ function createFakeAdmin() {
             insertedFlashcards.push(...rows);
             return { data: rows, error: null };
           },
+        };
+      }
+
+      if (table === 'rooms') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { require_card_approval: false },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+
+      if (table === 'ai_usage_daily') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: { calls_count: 0, chars_count: 0 },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+          upsert: async () => ({ data: null, error: null }),
         };
       }
 

@@ -109,3 +109,32 @@ pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm 
 - ✅ DST-safe weekly recurrence across `America/New_York`, `Europe/London`, and `Asia/Kolkata`, late-night hints, and `.ics` output unit-tested.
 - ✅ Streaks 2.0 freezes, duo streak, moderation validation, and quiet hours unit-tested.
 - ⚠️ Live multi-account push delivery and `rls.test.ts` execution against Postgres require Supabase CLI/Docker & VAPID keys (see `HUMAN_TODO.md`).
+
+---
+
+## Phase D — Study Engine, SRS Upgrades, AI Quality & Analytics (Completed — 2026-12-05)
+
+### What Shipped
+
+- **Migrations & Types:**
+  - `supabase/migrations/20261205000300_phase_d_study_engine.sql` (`rooms.require_card_approval`, `flashcards.approved` / `created_by` + member CRUD RLS, updated `get_due_cards` to require `approved = true`, `card_reviews` idempotent review history + RLS, `room_files` + `room-files` Storage bucket + RLS, `ai_usage_daily` cost-guard table [service role only], `sessions.notes_snapshot`, GIN FTS indexes + `search_study_content` RPC)
+  - Regenerated `supabase/ALL_MIGRATIONS.sql` and updated `apps/web/lib/supabase/types.ts`
+- **SRS & Deck Management:**
+  - `apps/web/lib/srs/scheduler.ts` (pluggable `SrsScheduler` interface + `sm2Scheduler`, `isLeechCard` at >= 8 failures), `apps/web/lib/srs/csvImport.ts` (200+ row CSV/Anki TSV import parser, Jaccard near-duplicate filtering, CSV export serializer)
+  - APIs: `/api/flashcards`, `/api/flashcards/[id]`, `/api/flashcards/import`, `/api/flashcards/export`, `/api/flashcards/review` (idempotent `reviewId` + `card_reviews` logging), `/api/sessions/[sessionId]/approve-cards`
+  - UI: `/room/[roomId]/deck` (`RoomDeckManager.tsx`), `/report/[sessionId]` Review Before Save flow (`ReportView.tsx`), `RoomSettingsDialog.tsx` approval toggle, `/study` idempotent `reviewId`
+- **AI Quality, Cost Guard, Quiz & Room Assistant:**
+  - `apps/web/lib/ai/costGuard.ts` (`checkAndRecordAiUsage`, `AiQuotaError`, per-user & per-room daily caps), `apps/web/lib/ai/llm.ts` (Gemini default + optional Groq/OpenAI/Anthropic REST adapters), `apps/web/lib/ai/quizSchema.ts`
+  - `apps/web/lib/ai/report.ts` (enforces AI caps, deduplicates against room deck, respects `require_card_approval`)
+  - APIs & UI: `/api/sessions/[sessionId]/quiz` + `LiveQuizPanel.tsx` (synced over Supabase Realtime Broadcast), `/api/rooms/[roomId]/assistant` + `AiAssistantPanel.tsx`
+- **Materials, Search & Analytics:**
+  - `/api/rooms/[roomId]/files`, `/api/rooms/[roomId]/files/[fileId]`, `MaterialViewer.tsx` (Yjs-synced active file & page)
+  - `/api/search` + `StudySearchBar.tsx` on `/dashboard`
+  - `apps/web/lib/analytics/studyAnalytics.ts`, `/analytics` (`AnalyticsCharts.tsx`: mastery by topic, 14-day retention curve, focus-by-hour heatmap, session duration trend)
+- **Tests:** `apps/web/tests/unit/phase-d-study.test.ts` (9 tests), expanded `apps/web/tests/integration/rls.test.ts`, updated `apps/web/tests/unit/report-generation.test.ts`
+
+### Acceptance Criteria
+
+- ✅ `pnpm security:check` (177 files), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` (`apps/collab`: 7/7, `apps/web`: 85/85 unit tests; 8 RLS skipped locally), and `pnpm build` all pass.
+- ✅ 200-card CSV import & Anki TSV parsing, near-duplicate skipping, leech detection, analytics calculations, AI quota guard, and quiz schema validation unit-tested.
+- ⚠️ Live Postgres FTS (`search_study_content`) and `rls.test.ts` execution remain gated on Supabase CLI/Docker (see `HUMAN_TODO.md`).

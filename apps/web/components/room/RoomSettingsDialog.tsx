@@ -35,6 +35,7 @@ export function RoomSettingsDialog({
   const [transcriptionAllowed, setTranscriptionAllowed] = useState(room.transcription_allowed);
   const [visibility, setVisibility] = useState<RoomVisibility>(room.visibility);
   const [weeklyGoalMinutes, setWeeklyGoalMinutes] = useState(room.weekly_goal_minutes);
+  const [requireCardApproval, setRequireCardApproval] = useState(room.require_card_approval);
   const [members, setMembers] = useState<RoomMemberInfo[]>([]);
   const [saving, setSaving] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -49,6 +50,7 @@ export function RoomSettingsDialog({
     setTranscriptionAllowed(room.transcription_allowed);
     setVisibility(room.visibility);
     setWeeklyGoalMinutes(room.weekly_goal_minutes);
+    setRequireCardApproval(room.require_card_approval);
     setConfirmDelete(false);
 
     void (async () => {
@@ -78,6 +80,7 @@ export function RoomSettingsDialog({
           transcriptionAllowed,
           visibility,
           weeklyGoalMinutes,
+          requireCardApproval,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -246,31 +249,14 @@ export function RoomSettingsDialog({
             <Switch checked={focusMode} onCheckedChange={setFocusMode} />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="room-visibility">Visibility</Label>
-              <select
-                id="room-visibility"
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value as RoomVisibility)}
-                className="border-border bg-surface-2 text-fg focus:border-accent h-10 w-full rounded-[var(--radius-md)] border px-3 text-sm outline-none"
-              >
-                <option value="link">Anyone with link</option>
-                <option value="friends">Friends only</option>
-                <option value="private">Private (invited only)</option>
-              </select>
+          <div className="border-border bg-surface-2 flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-fg text-sm font-medium">Require approval for AI flashcards</p>
+              <p className="text-muted text-xs">
+                Hold AI-generated cards as drafts in reports until reviewed.
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="room-goal">Weekly Goal (hours)</Label>
-              <Input
-                id="room-goal"
-                type="number"
-                min={1}
-                max={168}
-                value={Math.max(1, Math.round(weeklyGoalMinutes / 60))}
-                onChange={(e) => setWeeklyGoalMinutes((Number(e.target.value) || 5) * 60)}
-              />
-            </div>
+            <Switch checked={requireCardApproval} onCheckedChange={setRequireCardApproval} />
           </div>
 
           <div className="border-border bg-surface-2 flex items-center justify-between rounded-lg border p-3">

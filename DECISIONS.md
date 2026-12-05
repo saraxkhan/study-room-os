@@ -75,3 +75,14 @@ Short ADR-style log of non-obvious decisions, trade-offs, and rejected alternati
   2. Add `web-push` (justified: standard RFC 8030 VAPID encryption without implementing ECDH/AES-GCM cryptography by hand) in `lib/push/sendPush.ts`, respecting quiet hours and automatically removing `410` expired subscriptions.
   3. Store the Shared Session To-Do list inside the room's existing `notes` Y.Doc (`doc.getArray('session-todos')`), inheriting Hocuspocus auth and `room_documents` persistence without extra DB migrations.
 - **Alternatives rejected:** Per-friend Realtime Presence channels (O(N) sockets); custom VAPID crypto implementation (error-prone).
+
+### ADR-010: Phase D Study Engine — REST Multi-Provider LLM, Cost Guard, Custom SVG Charts, and Room Material Sync
+
+- **Date:** 2026-12-05 (Phase D)
+- **Context:** Phase D adds an optional multi-provider LLM router, daily quota cost caps, study analytics charts, room PDF/image materials, and live MCQ quizzes without inflating client bundle size or violating `$0` free-tier constraints.
+- **Decision:**
+  1. Keep Gemini 2.5 Flash as the default provider and support Groq, OpenAI, and Anthropic via minimal `fetch` REST adapters in `lib/ai/llm.ts` instead of re-adding heavy provider SDK packages.
+  2. Enforce `AI_DAILY_USER_CAP` and `AI_DAILY_ROOM_CAP` in `ai_usage_daily` (`checkAndRecordAiUsage`, service-role only) across session reports, quizzes, and the Study Assistant, tripping `AiQuotaError` (`429`) before any paid LLM request runs.
+  3. Build `AnalyticsCharts.tsx` with responsive SVG visualizations instead of pulling in heavy charting libraries (`recharts`/`chart.js`), keeping client bundles small.
+  4. Store room study materials (`room_files` metadata + `room-files` Storage bucket with `10 MB` per-file cap) and sync viewer page/material selection over a Supabase Realtime Broadcast channel (`room:${roomId}:materials`) so all members view the same slide/page in real time; defer `pdfjs-dist` worker bundling to keep initial bundle minimal (browser native `<iframe src={signedUrl}>` renders PDFs natively).
+- **Alternatives rejected:** Re-adding OpenAI/Anthropic SDKs (bundle/dependency bloat); bundling `pdfjs-dist` worker assets on Vercel Hobby without need; Chart.js/Recharts dependency overhead.

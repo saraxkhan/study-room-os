@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJson, route, uuid } from '@/lib/api';
 import { requireUser } from '@/lib/auth/requireMember';
-import { sm2, type Grade } from '@/lib/srs/sm2';
+import { getScheduler } from '@/lib/srs/scheduler';
+import type { Grade } from '@/lib/srs/sm2';
 
 const Body = z.object({
   cardId: uuid,
@@ -14,11 +15,35 @@ const Body = z.object({
     z.literal(4),
     z.literal(5),
   ]),
+  reviewId: uuid.optional(),
 });
 
 export const POST = route(async (req) => {
   const { user, supabase } = await requireUser();
-  const { cardId, grade } = await parseJson(req, Body);
+  const { cardId, grade, reviewId } = await parseJson(req, Body);
+
+  // Idempotent offline sync: if client sent a reviewId that was already logged, no-op cleanly.
+  if (reviewId) {
+    const { data: existingReview } = await supabase
+      .from('card_reviews')
+      .select('id')
+      .eq('id', reviewId)
+      .maybeSingle();
+
+    if (existingReview) {
+      const { data: currentProgress } = await supabase
+        .from('card_progress')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('card_id', cardId)
+        .maybeSingle();
+      return NextResponse.json({
+        progress: currentProgress ?? null,
+        previousProgress: currentProgress ?? null,
+        deduplicated: true,
+      });
+    }
+  }
 
   const { data: progress } = await supabase
     .from('card_progress')
@@ -28,7 +53,8 @@ export const POST = route(async (req) => {
     .maybeSingle();
 
   const current = progress || { ease: 2.5, interval_days: 0, repetitions: 0 };
-  const nextState = sm2(current, grade as Grade);
+  const nextState = getScheduler('sm2').schedule(current, grade as Grade);
+  const nowIso = new Date().toISOString();
 
   const { data: result, error } = await supabase
     .from('card_progress')
@@ -39,12 +65,21 @@ export const POST = route(async (req) => {
       interval_days: nextState.interval_days,
       repetitions: nextState.repetitions,
       due_at: nextState.due_at,
-      last_reviewed_at: new Date().toISOString(),
+      last_reviewed_at: nowIso,
     })
     .select()
     .single();
 
   if (error) throw error;
+
+  // Record review history for analytics & leech detection
+  await supabase.from('card_reviews').insert({
+    ...(reviewId ? { id: reviewId } : {}),
+    user_id: user.id,
+    card_id: cardId,
+    grade,
+    reviewed_at: nowIso,
+  });
 
   return NextResponse.json({ progress: result, previousProgress: progress ?? null });
 });

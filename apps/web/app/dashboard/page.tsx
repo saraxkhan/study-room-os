@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { BookOpen, Calendar, Clock, Flame, Settings, Trophy, Users } from 'lucide-react';
+import { BarChart3, BookOpen, Calendar, Clock, Flame, Settings, Trophy, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { Logo } from '@/components/Logo';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { UserHeatmap } from '@/components/dashboard/UserHeatmap';
 import { JoinWithCodeForm } from '@/components/dashboard/JoinWithCodeForm';
 import { WeeklyGoalCard } from '@/components/dashboard/WeeklyGoalCard';
+import { StudySearchBar } from '@/components/dashboard/StudySearchBar';
 import { FriendsPanel } from '@/components/social/FriendsPanel';
 import { NotificationBell } from '@/components/social/NotificationBell';
 import { PresenceHeartbeat } from '@/components/social/PresenceHeartbeat';
@@ -148,6 +149,12 @@ export default async function DashboardPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Logo href="/dashboard" />
           <div className="flex items-center gap-2 sm:gap-3">
+            <Link href="/analytics">
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <BarChart3 className="size-4" />
+                <span className="hidden sm:inline">Analytics</span>
+              </Button>
+            </Link>
             <Link href="/study">
               <Button variant="outline" size="sm" className="gap-1.5">
                 <BookOpen className="size-4" />
@@ -181,6 +188,8 @@ export default async function DashboardPage() {
         </div>
 
         <PushOptInBanner hasRooms={roomList.length > 0} />
+
+        <StudySearchBar />
 
         {/* Weekly Goal & Recap */}
         <WeeklyGoalCard

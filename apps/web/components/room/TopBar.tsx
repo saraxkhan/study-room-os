@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, Calendar, Command, History, Link2, Settings } from 'lucide-react';
+import { ArrowLeft, Calendar, Command, History, Layers, Link2, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/badge';
@@ -112,6 +112,16 @@ export function TopBar({
           endOpenExternal={endSessionOpen}
           onEndOpenChange={onEndSessionOpenChange}
         />
+
+        <Link
+          href={`/room/${room.id}/deck`}
+          className="hidden sm:inline-flex"
+          title="Open room flashcard deck"
+        >
+          <Button variant="ghost" size="icon-sm" aria-label="Room flashcard deck">
+            <Layers className="size-4" />
+          </Button>
+        </Link>
 
         <Button
           variant="ghost"

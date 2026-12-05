@@ -5,17 +5,23 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   BookOpen,
+  Check,
+  CheckCheck,
   CheckSquare,
   Download,
   History,
+  Layers,
+  Pencil,
   RotateCw,
   Square,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
 import { ConceptGraph } from './ConceptGraph';
 import type { ActionItem, Flashcard, KeyConcept, SessionReport } from '@/lib/supabase/types';
 
@@ -38,6 +44,11 @@ export function ReportView({
   const [flashcards, setFlashcards] = useState<Flashcard[]>(initialFlashcards);
   const [checkedSet, setCheckedSet] = useState<Set<number>>(() => new Set(initialCheckedIndices));
   const [retrying, setRetrying] = useState(false);
+  const [approvingAll, setApprovingAll] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editFront, setEditFront] = useState('');
+  const [editBack, setEditBack] = useState('');
+  const [editTopic, setEditTopic] = useState('');
 
   const reloadReportAndCards = useCallback(async () => {
     const res = await fetch(`/api/sessions/${sessionId}/report`);
@@ -291,14 +302,55 @@ export function ReportView({
             {/* Flashcards */}
             <section className="panel space-y-4 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="label-mono">Generated Flashcards ({flashcards.length})</h2>
-                {flashcards.length > 0 && (
-                  <Link href={`/study?sessionId=${sessionId}`}>
-                    <Button variant="primary" size="sm">
-                      Study These Now
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="label-mono">Generated Flashcards ({flashcards.length})</h2>
+                  {flashcards.some((fc) => !fc.approved) && (
+                    <Badge tone="warn">
+                      {flashcards.filter((fc) => !fc.approved).length} awaiting approval
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link href={`/room/${roomId}/deck`}>
+                    <Button variant="outline" size="sm" className="gap-1.5">
+                      <Layers className="size-3.5" />
+                      Room Deck
                     </Button>
                   </Link>
-                )}
+                  {flashcards.some((fc) => !fc.approved) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={approvingAll}
+                      onClick={async () => {
+                        setApprovingAll(true);
+                        try {
+                          const res = await fetch(`/api/sessions/${sessionId}/approve-cards`, {
+                            method: 'POST',
+                          });
+                          if (!res.ok) throw new Error('Failed to approve');
+                          setFlashcards((prev) => prev.map((c) => ({ ...c, approved: true })));
+                          toast.success('All generated flashcards approved');
+                        } catch {
+                          toast.error('Failed to approve cards');
+                        } finally {
+                          setApprovingAll(false);
+                        }
+                      }}
+                      className="gap-1.5"
+                    >
+                      <CheckCheck className="size-3.5" />
+                      {approvingAll ? 'Approving...' : 'Approve All'}
+                    </Button>
+                  )}
+                  {flashcards.some((fc) => fc.approved) && (
+                    <Link href={`/study?sessionId=${sessionId}`}>
+                      <Button variant="primary" size="sm">
+                        Study These Now
+                      </Button>
+                    </Link>
+                  )}
+                </div>
               </div>
 
               {flashcards.length === 0 ? (
@@ -307,20 +359,162 @@ export function ReportView({
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {flashcards.map((fc) => (
-                    <div
-                      key={fc.id}
-                      className="border-border/60 bg-surface-2 space-y-2 rounded-lg border p-4"
-                    >
-                      {fc.topic && (
-                        <span className="text-accent font-mono text-[10px] uppercase tracking-wider">
-                          {fc.topic}
-                        </span>
-                      )}
-                      <p className="text-fg text-sm font-medium">{fc.front}</p>
-                      <p className="border-border/40 text-muted border-t pt-2 text-sm">{fc.back}</p>
-                    </div>
-                  ))}
+                  {flashcards.map((fc) => {
+                    const isEditing = editingId === fc.id;
+                    return (
+                      <div
+                        key={fc.id}
+                        className="border-border/60 bg-surface-2 space-y-2 rounded-lg border p-4"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {fc.topic && (
+                              <span className="text-accent font-mono text-[10px] uppercase tracking-wider">
+                                {fc.topic}
+                              </span>
+                            )}
+                            {!fc.approved && <Badge tone="warn">Draft</Badge>}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {!fc.approved && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="text-break h-7 px-2 text-xs"
+                                onClick={async () => {
+                                  const res = await fetch(`/api/flashcards/${fc.id}`, {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ approved: true }),
+                                  });
+                                  if (!res.ok) {
+                                    toast.error('Failed to approve card');
+                                    return;
+                                  }
+                                  setFlashcards((prev) =>
+                                    prev.map((c) =>
+                                      c.id === fc.id ? { ...c, approved: true } : c,
+                                    ),
+                                  );
+                                  toast.success('Card added to room deck');
+                                }}
+                                title="Approve card"
+                              >
+                                <Check className="mr-1 size-3.5" />
+                                Approve
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="Edit flashcard"
+                              onClick={() => {
+                                if (isEditing) {
+                                  setEditingId(null);
+                                  return;
+                                }
+                                setEditingId(fc.id);
+                                setEditFront(fc.front);
+                                setEditBack(fc.back);
+                                setEditTopic(fc.topic ?? '');
+                              }}
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="Delete flashcard"
+                              onClick={async () => {
+                                const res = await fetch(`/api/flashcards/${fc.id}`, {
+                                  method: 'DELETE',
+                                });
+                                if (!res.ok) {
+                                  toast.error('Failed to delete card');
+                                  return;
+                                }
+                                setFlashcards((prev) => prev.filter((c) => c.id !== fc.id));
+                                toast.success('Card removed');
+                              }}
+                              className="text-danger hover:text-danger"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        {isEditing ? (
+                          <div className="space-y-2 pt-1">
+                            <Input
+                              value={editTopic}
+                              onChange={(e) => setEditTopic(e.target.value)}
+                              placeholder="Topic (optional)"
+                            />
+                            <Input
+                              value={editFront}
+                              onChange={(e) => setEditFront(e.target.value)}
+                              placeholder="Front"
+                            />
+                            <textarea
+                              rows={2}
+                              value={editBack}
+                              onChange={(e) => setEditBack(e.target.value)}
+                              placeholder="Back"
+                              className="border-border bg-surface-2 text-fg placeholder:text-subtle hover:border-border-strong focus:border-accent w-full rounded-[var(--radius-md)] border px-3 py-2 text-sm outline-none transition-colors"
+                            />
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setEditingId(null)}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="primary"
+                                onClick={async () => {
+                                  const res = await fetch(`/api/flashcards/${fc.id}`, {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      front: editFront,
+                                      back: editBack,
+                                      topic: editTopic.trim() || null,
+                                    }),
+                                  });
+                                  if (!res.ok) {
+                                    toast.error('Failed to update card');
+                                    return;
+                                  }
+                                  const json = (await res.json()) as { card: Flashcard };
+                                  setFlashcards((prev) =>
+                                    prev.map((c) => (c.id === fc.id ? json.card : c)),
+                                  );
+                                  setEditingId(null);
+                                  toast.success('Card updated');
+                                }}
+                              >
+                                Save
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-fg text-sm font-medium">{fc.front}</p>
+                            <p className="border-border/40 text-muted border-t pt-2 text-sm">
+                              {fc.back}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>

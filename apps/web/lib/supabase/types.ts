@@ -64,6 +64,7 @@ export type Room = {
   kind: RoomKind;
   weekly_goal_minutes: number;
   duo_pair_key: string | null;
+  require_card_approval: boolean;
   created_at: string;
 };
 
@@ -92,6 +93,7 @@ export type Session = {
   started_at: string;
   ended_at: string | null;
   transcription_on: boolean;
+  notes_snapshot: string | null;
 };
 
 export type RoomDocument = {
@@ -133,6 +135,43 @@ export type Flashcard = {
   topic: string | null;
   front: string;
   back: string;
+  approved: boolean;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type CardReview = {
+  id: string;
+  user_id: string;
+  card_id: string;
+  grade: number;
+  reviewed_at: string;
+};
+
+export type RoomFile = {
+  id: string;
+  room_id: string;
+  uploaded_by: string;
+  file_name: string;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+};
+
+export type AiUsageDaily = {
+  scope_key: string;
+  day: string;
+  calls_count: number;
+  chars_count: number;
+};
+
+export type SearchStudyHit = {
+  kind: 'flashcard' | 'report' | 'notes';
+  item_id: string;
+  room_id: string;
+  title: string;
+  snippet: string;
   created_at: string;
 };
 
@@ -311,6 +350,12 @@ export type Database = {
       session_reports: Table<SessionReport, 'session_id' | 'room_id'>;
       flashcards: Table<Flashcard, 'room_id' | 'front' | 'back'>;
       card_progress: Table<CardProgress, 'user_id' | 'card_id'>;
+      card_reviews: Table<CardReview, 'user_id' | 'card_id' | 'grade'>;
+      room_files: Table<
+        RoomFile,
+        'room_id' | 'uploaded_by' | 'file_name' | 'storage_path' | 'mime_type' | 'size_bytes'
+      >;
+      ai_usage_daily: Table<AiUsageDaily, 'scope_key'>;
       activity_events: Table<ActivityEvent, 'room_id' | 'type'>;
       focus_logs: Table<FocusLog, 'user_id' | 'room_id' | 'focus_seconds'>;
       session_action_checks: Table<SessionActionCheck, 'session_id' | 'user_id' | 'item_index'>;
@@ -349,6 +394,10 @@ export type Database = {
       resolve_room_slug: { Args: { p_slug: string }; Returns: string };
       rotate_room_slug: { Args: { p_room_id: string }; Returns: string };
       accept_friend_link: { Args: { p_token: string }; Returns: string };
+      search_study_content: {
+        Args: { p_query: string; p_limit?: number };
+        Returns: SearchStudyHit[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

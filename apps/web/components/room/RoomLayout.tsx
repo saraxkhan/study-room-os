@@ -25,6 +25,9 @@ import { CommandPalette } from './CommandPalette';
 import { RoomChatPanel } from './RoomChatPanel';
 import { SharedTodoPanel } from './SharedTodoPanel';
 import { ScheduleDialog } from './ScheduleDialog';
+import { MaterialViewer } from './MaterialViewer';
+import { AiAssistantPanel } from './AiAssistantPanel';
+import { LiveQuizPanel } from './LiveQuizPanel';
 import { PresenceHeartbeat } from '@/components/social/PresenceHeartbeat';
 import { publicEnv } from '@/lib/env';
 import type { Profile, Room, RoomMember, Session } from '@/lib/supabase/types';
@@ -328,6 +331,19 @@ export default function RoomLayout({
                   isOwner={isOwner}
                   onSendReaction={sendReaction}
                 />
+                <MaterialViewer roomId={room.id} currentUserId={profile.id} />
+                <AiAssistantPanel
+                  roomId={room.id}
+                  reportsCapable={capabilities.reports}
+                  getNotesText={() => notesGetterRef.current()}
+                  getBoardLabels={() => boardLabelsGetterRef.current()}
+                />
+                <LiveQuizPanel
+                  roomId={room.id}
+                  sessionId={lastEndedId}
+                  currentUserId={profile.id}
+                  currentUserName={profile.display_name}
+                />
                 <ActivityFeed roomId={room.id} memberNames={memberNames} />
                 {lastEndedId && (
                   <Link
@@ -417,6 +433,8 @@ export default function RoomLayout({
 
               <SharedTodoPanel roomId={room.id} />
 
+              <MaterialViewer roomId={room.id} currentUserId={profile.id} />
+
               {lastEndedId && (
                 <Link
                   href={`/room/${room.id}/replay/${lastEndedId}`}
@@ -489,6 +507,18 @@ export default function RoomLayout({
                 currentUserId={profile.id}
                 isOwner={isOwner}
                 onSendReaction={sendReaction}
+              />
+              <AiAssistantPanel
+                roomId={room.id}
+                reportsCapable={capabilities.reports}
+                getNotesText={() => notesGetterRef.current()}
+                getBoardLabels={() => boardLabelsGetterRef.current()}
+              />
+              <LiveQuizPanel
+                roomId={room.id}
+                sessionId={lastEndedId}
+                currentUserId={profile.id}
+                currentUserName={profile.display_name}
               />
               <ActivityFeed roomId={room.id} memberNames={memberNames} />
             </div>

@@ -223,7 +223,7 @@ describe.skipIf(!isDbAvailable)('RLS Integration (All Tables)', () => {
       .single();
     expect(repErr || repRow?.summary === 'Private summary').toBeTruthy();
 
-    const { error: fcErr } = await clientA.from('flashcards').insert({
+    const { error: fcErr } = await clientB.from('flashcards').insert({
       room_id: roomId,
       front: 'x',
       back: 'y',
@@ -373,5 +373,42 @@ describe.skipIf(!isDbAvailable)('RLS Integration (All Tables)', () => {
       .eq('addressee_id', userBId);
     if (privRoom) await admin.from('rooms').delete().eq('id', privRoom.id);
     if (friendsRoom) await admin.from('rooms').delete().eq('id', friendsRoom.id);
+  });
+
+  it('enforces Phase D RLS on card_reviews, room_files, ai_usage_daily, and search_study_content', async () => {
+    // User B (not a member of roomId) cannot read or insert room_files or card_reviews for A
+    const { data: filesDenied } = await clientB
+      .from('room_files')
+      .select('*')
+      .eq('room_id', roomId);
+    expect(filesDenied).toEqual([]);
+
+    const { error: fileInsertErr } = await clientB.from('room_files').insert({
+      room_id: roomId,
+      uploaded_by: userBId,
+      file_name: 'intruder.pdf',
+      storage_path: `${roomId}/intruder.pdf`,
+      mime_type: 'application/pdf',
+      size_bytes: 123,
+    });
+    expect(fileInsertErr).not.toBeNull();
+
+    const { error: reviewDeniedErr } = await clientB.from('card_reviews').insert({
+      user_id: userBId,
+      card_id: cardId,
+      grade: 5,
+    });
+    expect(reviewDeniedErr).not.toBeNull();
+
+    // ai_usage_daily is service-role only
+    const { data: usageData } = await clientA.from('ai_usage_daily').select('*');
+    expect(usageData).toEqual([]);
+
+    // search_study_content only returns cards in rooms where the caller is a member
+    const { data: searchB } = await clientB.rpc('search_study_content', {
+      p_query: 'Cell',
+      p_limit: 10,
+    });
+    expect(searchB ?? []).toEqual([]);
   });
 });

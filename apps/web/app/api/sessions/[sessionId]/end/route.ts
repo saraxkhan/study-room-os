@@ -23,9 +23,13 @@ export const POST = route<Ctx>(async (req, { params }) => {
   }
 
   // Atomic end check to avoid duplicate end events under concurrent requests.
+  const notesSnapshot = body.notesText?.trim() ? body.notesText.trim().slice(0, 100_000) : null;
   const { data: ended, error } = await admin
     .from('sessions')
-    .update({ ended_at: new Date().toISOString() })
+    .update({
+      ended_at: new Date().toISOString(),
+      ...(notesSnapshot ? { notes_snapshot: notesSnapshot } : {}),
+    })
     .eq('id', sessionId)
     .is('ended_at', null)
     .select('id')

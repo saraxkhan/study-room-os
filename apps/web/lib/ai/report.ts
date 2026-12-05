@@ -5,6 +5,8 @@ import type { Database, SessionReport } from '@/lib/supabase/types';
 import { REPORT_PROMPT } from './prompts';
 import { ReportSchema } from './schema';
 import { AiError, AiNotConfiguredError, ChunkSummarySchema, generateJson } from './llm';
+import { checkAndRecordAiUsage } from './costGuard';
+import { deduplicateCards } from '@/lib/srs/csvImport';
 
 const MAX_TRANSCRIPT_CHARS = 24_000;
 const CHUNK_CHAR_SIZE = 14_000;
@@ -152,7 +154,7 @@ export async function generateReportForSession(
 ): Promise<GenerateReportOutcome> {
   const { data: session, error: sessionErr } = await admin
     .from('sessions')
-    .select('id, room_id, transcription_on')
+    .select('id, room_id, started_by, transcription_on')
     .eq('id', sessionId)
     .maybeSingle();
 
@@ -253,6 +255,15 @@ export async function generateReportForSession(
       `3) Whiteboard Labels:\n${prepared.board || 'None'}`,
     ].join('\n\n');
 
+    // Enforce daily AI caps per user and per room when possible
+    if (session.started_by) {
+      await checkAndRecordAiUsage(admin, {
+        userId: session.started_by,
+        roomId: session.room_id,
+        charsCount: userPrompt.length,
+      });
+    }
+
     const parsed = await generateJson({
       system: REPORT_PROMPT,
       user: userPrompt,
@@ -263,22 +274,38 @@ export async function generateReportForSession(
     let flashcardsCount = 0;
     if (parsed.flashcards.length > 0) {
       // Idempotency guard: only insert if no flashcards exist for this session yet.
-      const { count } = await admin
-        .from('flashcards')
-        .select('id', { count: 'exact', head: true })
-        .eq('session_id', sessionId);
+      const [{ count }, { data: roomCfg }, { data: existingCards }] = await Promise.all([
+        admin
+          .from('flashcards')
+          .select('id', { count: 'exact', head: true })
+          .eq('session_id', sessionId),
+        admin.from('rooms').select('require_card_approval').eq('id', session.room_id).maybeSingle(),
+        admin.from('flashcards').select('front, back').eq('room_id', session.room_id),
+      ]);
 
       if ((count ?? 0) === 0) {
-        const rows = parsed.flashcards.map((fc) => ({
-          room_id: session.room_id,
-          session_id: sessionId,
-          topic: fc.topic ?? null,
-          front: fc.front,
-          back: fc.back,
-        }));
-        const { error: cardErr } = await admin.from('flashcards').insert(rows);
-        if (cardErr) throw cardErr;
-        flashcardsCount = rows.length;
+        const { unique } = deduplicateCards(
+          parsed.flashcards.map((fc) => ({
+            topic: fc.topic ?? null,
+            front: fc.front,
+            back: fc.back,
+          })),
+          existingCards ?? [],
+        );
+        const approved = !(roomCfg?.require_card_approval ?? false);
+        if (unique.length > 0) {
+          const rows = unique.map((fc) => ({
+            room_id: session.room_id,
+            session_id: sessionId,
+            topic: fc.topic ?? null,
+            front: fc.front,
+            back: fc.back,
+            approved,
+          }));
+          const { error: cardErr } = await admin.from('flashcards').insert(rows);
+          if (cardErr) throw cardErr;
+          flashcardsCount = rows.length;
+        }
       }
     }
 

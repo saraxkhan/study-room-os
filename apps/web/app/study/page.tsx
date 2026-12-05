@@ -112,10 +112,14 @@ function StudyInner() {
       setSaving(true);
 
       try {
+        const reviewId =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
         const res = await fetch('/api/flashcards/review', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cardId: currentCard.card_id, grade }),
+          body: JSON.stringify({ cardId: currentCard.card_id, grade, reviewId }),
         });
         if (!res.ok) throw new Error('Failed to review');
         const json = (await res.json()) as {

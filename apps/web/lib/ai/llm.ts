@@ -18,7 +18,7 @@ export class AiError extends Error {
 }
 
 export class AiNotConfiguredError extends AiError {
-  constructor(message = 'GEMINI_API_KEY is not configured') {
+  constructor(message = 'No AI LLM API key is configured') {
     super('not_configured', message, 'AI report generation is not configured on this server.');
     this.name = 'AiNotConfiguredError';
   }
@@ -123,47 +123,157 @@ function parseAndValidate<T>(
   return result.data;
 }
 
+type ProviderChoice = 'gemini' | 'groq' | 'openai' | 'anthropic';
+
+function resolveProvider(): ProviderChoice {
+  const pref = serverEnv.AI_PROVIDER ?? 'gemini';
+  if (pref === 'gemini' && serverEnv.GEMINI_API_KEY) return 'gemini';
+  if (pref === 'groq' && serverEnv.GROQ_API_KEY) return 'groq';
+  if (pref === 'openai' && serverEnv.OPENAI_API_KEY) return 'openai';
+  if (pref === 'anthropic' && serverEnv.ANTHROPIC_API_KEY) return 'anthropic';
+
+  // Fallback to any configured provider
+  if (serverEnv.GEMINI_API_KEY) return 'gemini';
+  if (serverEnv.GROQ_API_KEY) return 'groq';
+  if (serverEnv.OPENAI_API_KEY) return 'openai';
+  if (serverEnv.ANTHROPIC_API_KEY) return 'anthropic';
+
+  throw new AiNotConfiguredError();
+}
+
+async function callOpenAiCompatible(
+  url: string,
+  apiKey: string,
+  model: string,
+  system: string,
+  user: string,
+  timeoutMs: number,
+): Promise<string | undefined> {
+  const res = await withTimeout(
+    fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+      }),
+    }),
+    timeoutMs,
+  );
+  if (res.status === 404) throw new AiModelNotFoundError(model);
+  if (!res.ok) throw new Error(`Provider HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  return data.choices?.[0]?.message?.content;
+}
+
+async function callAnthropicRest(
+  apiKey: string,
+  model: string,
+  system: string,
+  user: string,
+  timeoutMs: number,
+): Promise<string | undefined> {
+  const res = await withTimeout(
+    fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        system,
+        messages: [{ role: 'user', content: user }],
+      }),
+    }),
+    timeoutMs,
+  );
+  if (res.status === 404) throw new AiModelNotFoundError(model);
+  if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    content?: Array<{ type: string; text?: string }>;
+  };
+  return data.content?.find((c) => c.type === 'text')?.text;
+}
+
 /**
  * Provider-agnostic strict-JSON LLM helper.
- * Default provider: Google Gemini via `@google/genai`.
+ * Supports Gemini (default), plus optional Groq, OpenAI, and Anthropic REST if configured.
  * Performs Zod validation with exactly one repair retry on parse/validation errors.
  */
 export async function generateJson<T>(opts: GenerateJsonOptions<T>): Promise<T> {
-  const apiKey = serverEnv.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new AiNotConfiguredError();
-  }
-
-  const modelName = opts.model ?? serverEnv.AI_MODEL;
+  const provider = resolveProvider();
   const timeoutMs = opts.timeoutMs ?? 45_000;
-  const ai = new GoogleGenAI({ apiKey });
 
   const callModel = async (repairError?: string): Promise<string | undefined> => {
-    const contents = [
-      opts.user,
-      ...(repairError
-        ? [
-            `Your previous JSON response failed validation with this error:\n${repairError}\nReturn ONLY a valid JSON object matching the required schema.`,
-          ]
-        : []),
-    ];
+    const userMsg = repairError
+      ? `${opts.user}\n\nYour previous JSON response failed validation with this error:\n${repairError}\nReturn ONLY a valid JSON object matching the required schema.`
+      : opts.user;
 
     try {
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model: modelName,
-          contents,
-          config: {
-            systemInstruction: opts.system,
-            responseMimeType: 'application/json',
-          },
-        }),
+      if (provider === 'gemini') {
+        const modelName = opts.model ?? serverEnv.AI_MODEL;
+        const ai = new GoogleGenAI({ apiKey: serverEnv.GEMINI_API_KEY! });
+        const response = await withTimeout(
+          ai.models.generateContent({
+            model: modelName,
+            contents: [userMsg],
+            config: {
+              systemInstruction: opts.system,
+              responseMimeType: 'application/json',
+            },
+          }),
+          timeoutMs,
+        );
+        return response.text;
+      }
+
+      if (provider === 'groq') {
+        const modelName = opts.model ?? serverEnv.GROQ_LLM_MODEL ?? 'llama-3.3-70b-versatile';
+        return await callOpenAiCompatible(
+          'https://api.groq.com/openai/v1/chat/completions',
+          serverEnv.GROQ_API_KEY!,
+          modelName,
+          opts.system,
+          userMsg,
+          timeoutMs,
+        );
+      }
+
+      if (provider === 'openai') {
+        const modelName = opts.model ?? 'gpt-4o-mini';
+        return await callOpenAiCompatible(
+          'https://api.openai.com/v1/chat/completions',
+          serverEnv.OPENAI_API_KEY!,
+          modelName,
+          opts.system,
+          userMsg,
+          timeoutMs,
+        );
+      }
+
+      const modelName = opts.model ?? 'claude-3-5-haiku-latest';
+      return await callAnthropicRest(
+        serverEnv.ANTHROPIC_API_KEY!,
+        modelName,
+        opts.system,
+        userMsg,
         timeoutMs,
       );
-      return response.text;
     } catch (err) {
       if (err instanceof AiError) throw err;
-      if (isModelNotFound(err)) throw new AiModelNotFoundError(modelName);
+      if (isModelNotFound(err)) throw new AiModelNotFoundError(opts.model ?? serverEnv.AI_MODEL);
       throw new AiError(
         'provider_error',
         err instanceof Error ? err.message : String(err),
