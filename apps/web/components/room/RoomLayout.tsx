@@ -375,7 +375,7 @@ export default function RoomLayout({
 
           <nav
             aria-label="Mobile room tabs"
-            className="border-border/60 bg-surface grid shrink-0 grid-cols-5 border-t"
+            className="border-border/60 bg-surface grid shrink-0 grid-cols-5 border-t pb-[env(safe-area-inset-bottom)]"
           >
             {(
               [

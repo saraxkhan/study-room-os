@@ -64,10 +64,11 @@ Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to `.env.local` and V
 
 ---
 
-## 6. Mobile Store Listings & Signing (Phase F — Human Decision & Cost)
+## 6. Mobile Store Listings, Signing & Debug APK (Phase F — Human Decision & Cost)
 
 - Decide whether to register for **Google Play Console** ($25 one-time) and/or **Apple Developer Program** ($99/year).
 - Generate release keystore (Android) / provisioning profiles (iOS), privacy policy URL, and support email.
+- Follow [`docs/mobile.md`](docs/mobile.md) with Android Studio / Xcode installed to build and sign `app-debug.apk` / release builds via Capacitor (`npx cap add android && npx cap sync android`).
 
 ---
 

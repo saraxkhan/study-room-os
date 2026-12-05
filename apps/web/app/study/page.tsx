@@ -3,12 +3,21 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Undo2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CloudOff, RefreshCw, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { createClient } from '@/lib/supabase/client';
 import { GRADE_BUTTONS, previewInterval, type Grade } from '@/lib/srs/sm2';
+import {
+  enqueueOfflineReview,
+  flushOfflineReviews,
+  getQueuedReviews,
+  loadCachedDueCards,
+  saveCachedDueCards,
+} from '@/lib/srs/offlineQueue';
+import { triggerHaptic } from '@/lib/mobile/haptics';
 import { computeStudySummary, type ReviewRecord } from '@/lib/study/sessionSummary';
 
 type Card = {
@@ -50,6 +59,27 @@ function StudyInner() {
   const [loading, setLoading] = useState(true);
   const [flipped, setFlipped] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [queuedCount, setQueuedCount] = useState(0);
+  const [syncingQueue, setSyncingQueue] = useState(false);
+
+  const syncOfflineQueue = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const queued = await getQueuedReviews();
+    setQueuedCount(queued.length);
+    if (queued.length === 0) return;
+
+    setSyncingQueue(true);
+    try {
+      const { synced, remaining } = await flushOfflineReviews();
+      setQueuedCount(remaining);
+      if (synced > 0) {
+        toast.success(`Synced ${synced} offline review${synced === 1 ? '' : 's'}`);
+      }
+    } finally {
+      setSyncingQueue(false);
+    }
+  }, []);
 
   const loadMetadata = useCallback(async (roomId: string) => {
     const supabase = createClient();
@@ -77,6 +107,11 @@ function StudyInner() {
   const fetchDueCards = useCallback(async () => {
     setLoading(true);
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        throw new Error('offline');
+      }
+      await syncOfflineQueue();
+
       const supabase = createClient();
       const { data, error } = await supabase.rpc('get_due_cards', {
         p_limit: 20,
@@ -88,21 +123,45 @@ function StudyInner() {
         toast.error('Failed to load due cards');
       } else {
         const list = (data as Card[]) ?? [];
+        setOfflineMode(false);
         setCards(list);
         setCounts((prev) => ({ ...prev, dueToday: list.length }));
+        if (!selectedRoomId && !sessionId) {
+          await saveCachedDueCards(list);
+        }
       }
       await loadMetadata(selectedRoomId);
     } catch {
-      toast.error('Unable to reach server');
+      const cached = await loadCachedDueCards();
+      const filtered = selectedRoomId ? cached.filter((c) => c.room_id === selectedRoomId) : cached;
+      setOfflineMode(true);
+      setCards(filtered);
+      setCounts((prev) => ({ ...prev, dueToday: filtered.length }));
+      const queued = await getQueuedReviews();
+      setQueuedCount(queued.length);
     } finally {
       setLoading(false);
       setFlipped(false);
     }
-  }, [selectedRoomId, sessionId, loadMetadata]);
+  }, [selectedRoomId, sessionId, loadMetadata, syncOfflineQueue]);
 
   useEffect(() => {
     void fetchDueCards();
   }, [fetchDueCards]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setOfflineMode(false);
+      void syncOfflineQueue().then(() => fetchDueCards());
+    };
+    const onOffline = () => setOfflineMode(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [fetchDueCards, syncOfflineQueue]);
 
   const handleGrade = useCallback(
     async (grade: Grade) => {
@@ -110,12 +169,17 @@ function StudyInner() {
       const currentCard = cards[0];
       if (!currentCard) return;
       setSaving(true);
+      triggerHaptic(grade >= 4 ? 'medium' : 'light');
+
+      const reviewId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
       try {
-        const reviewId =
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          throw new Error('offline');
+        }
         const res = await fetch('/api/flashcards/review', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -135,7 +199,19 @@ function StudyInner() {
           await fetchDueCards();
         }
       } catch {
-        toast.error('Failed to save review');
+        await enqueueOfflineReview({
+          reviewId,
+          cardId: currentCard.card_id,
+          grade,
+          createdAt: Date.now(),
+        });
+        const queued = await getQueuedReviews();
+        setQueuedCount(queued.length);
+        setOfflineMode(true);
+        setReviews((prev) => [...prev, { cardId: currentCard.card_id, grade }]);
+        setCards((prev) => prev.slice(1));
+        setFlipped(false);
+        toast.info('Saved review offline — will sync automatically when online');
       } finally {
         setSaving(false);
       }
@@ -220,6 +296,23 @@ function StudyInner() {
           </div>
 
           <div className="flex items-center gap-2">
+            {offlineMode && (
+              <Badge tone="warn">
+                <CloudOff className="mr-1 size-3" />
+                Offline
+              </Badge>
+            )}
+            {queuedCount > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void syncOfflineQueue()}
+                disabled={syncingQueue || offlineMode}
+              >
+                <RefreshCw className="mr-1.5 size-3.5" />
+                Sync ({queuedCount})
+              </Button>
+            )}
             {lastUndo && (
               <Button variant="outline" size="sm" onClick={handleUndo} disabled={saving}>
                 <Undo2 className="mr-1.5 size-3.5" /> Undo (U)

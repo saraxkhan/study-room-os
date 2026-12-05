@@ -1,0 +1,22 @@
+<!-- Merge into ios/App/App/Info.plist after `npx cap add ios` -->
+<key>NSMicrophoneUsageDescription</key>
+<string>Study Room OS uses your microphone for live room voice chat and optional break-time study transcription.</string>
+
+<key>UIBackgroundModes</key>
+<array>
+  <string>audio</string>
+  <string>voip</string>
+  <string>remote-notification</string>
+</array>
+
+<key>CFBundleURLTypes</key>
+<array>
+  <dict>
+    <key>CFBundleURLName</key>
+    <string>com.studyroomos.app</string>
+    <key>CFBundleURLSchemes</key>
+    <array>
+      <string>studyroomos</string>
+    </array>
+  </dict>
+</array>

@@ -5,6 +5,7 @@ import { Eraser, Pen, Square, Trash2, Type, Undo2 } from 'lucide-react';
 import type * as Y from 'yjs';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { triggerHaptic } from '@/lib/mobile/haptics';
 import type { YDocStatus } from '@/lib/yjs/useYDoc';
 
 type Tool = 'pen' | 'eraser' | 'rect' | 'text';
@@ -60,6 +61,7 @@ export function CanvasWhiteboard({
   const [elements, setElements] = useState<CanvasElement[]>([]);
   const draftRef = useRef<CanvasElement | null>(null);
   const startPtRef = useRef<{ x: number; y: number } | null>(null);
+  const penActiveRef = useRef(false);
 
   const yElements = doc.getArray<CanvasElement>('canvas-elements');
 
@@ -147,10 +149,19 @@ export function CanvasWhiteboard({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!e.isPrimary) return;
+    if (e.pointerType === 'pen') {
+      penActiveRef.current = true;
+    } else if (e.pointerType === 'touch' && penActiveRef.current) {
+      // Palm rejection when stylus was recently active
+      return;
+    }
+
     const pt = getPoint(e);
     if (tool === 'text') {
       const text = window.prompt('Enter text label:');
       if (text && text.trim()) {
+        triggerHaptic('light');
         yElements.push([
           {
             id: crypto.randomUUID(),
@@ -195,7 +206,8 @@ export function CanvasWhiteboard({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!draftRef.current || !startPtRef.current) return;
+    if (!e.isPrimary || !draftRef.current || !startPtRef.current) return;
+    if (e.pointerType === 'touch' && penActiveRef.current) return;
     const pt = getPoint(e);
     if (draftRef.current.kind === 'stroke') {
       draftRef.current.points.push(pt);
@@ -207,7 +219,13 @@ export function CanvasWhiteboard({
   };
 
   const handlePointerUp = () => {
+    if (penActiveRef.current) {
+      window.setTimeout(() => {
+        penActiveRef.current = false;
+      }, 1200);
+    }
     if (!draftRef.current) return;
+    triggerHaptic('light');
     yElements.push([draftRef.current]);
     draftRef.current = null;
     startPtRef.current = null;

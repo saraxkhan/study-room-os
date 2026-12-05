@@ -27,6 +27,18 @@ export const metadata: Metadata = {
     'spaced repetition',
     'whiteboard',
   ],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Study Room OS',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   openGraph: {
     title: 'Study Room OS',
     description: "Study with friends, even when you're not in the same city.",
@@ -37,6 +49,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: '#0a0a0f',
   colorScheme: 'dark light',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 // Applied before paint to avoid a theme/accent flash.

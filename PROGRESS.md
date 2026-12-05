@@ -167,3 +167,30 @@ pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm 
 - ✅ `pnpm security:check` (186 files), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` (`apps/collab`: 7/7, `apps/web`: 90/90 unit tests; 9 RLS skipped locally), and `pnpm build` all pass with zero warnings on `sendPush.ts`.
 - ✅ XP calculations, achievement evaluation, idempotent award handling, and `en`/`hi` dictionary lookups unit-tested.
 - ⚠️ Live Postgres execution of `get_friends_weekly_leaderboard()` and `user_achievements` RLS remains gated on Supabase CLI/Docker (see `HUMAN_TODO.md`).
+
+---
+
+## Phase F — Mobile App (PWA + Capacitor Store Wrapper) (Completed — 2026-12-05)
+
+### What Shipped
+
+- **PWA Manifest, Icons & Service Worker:**
+  - `apps/web/app/manifest.ts` (`/manifest.webmanifest`, standalone mode, shortcuts for New Room & Study Cards, PNG + maskable + SVG icons)
+  - `scripts/generate-icons.mjs` generated `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, and `icon.svg` under `apps/web/public/icons/`
+  - `apps/web/public/sw.js` (app-shell pre-cache, static cache, `/offline` page fallback, strict bypass of `/api/*` and `/auth/*`, Web Push `push` & `notificationclick` handlers, `SKIP_WAITING` update activation)
+  - `apps/web/components/pwa/PwaManager.tsx` (`beforeinstallprompt` install UX, iOS Safari A2HS guide, `"New version available"` update prompt, Capacitor deep link listener) mounted in `Providers`
+  - `apps/web/app/offline/page.tsx` offline study route fallback
+- **Offline Flashcard Queue & Mobile Polish:**
+  - `apps/web/lib/srs/offlineQueue.ts` (IndexedDB due-card cache + `pending_reviews` queue keyed by idempotent `reviewId`) wired into `apps/web/app/study/page.tsx` with automatic reconnect flush + `"Offline"` badge
+  - `apps/web/app/layout.tsx` & `globals.css` (`viewportFit: 'cover'`, safe-area inset padding on mobile tab bar & overlays, `16px` mobile form input sizing to avoid iOS Safari auto-zoom)
+  - `apps/web/lib/mobile/haptics.ts` + `CanvasWhiteboard.tsx` stylus/palm rejection & primary-pointer checks
+- **Capacitor Wrapper & Documentation:**
+  - `apps/web/capacitor.config.ts`, `apps/web/lib/mobile/capacitor.ts`, `mobile/android/AndroidManifest.snippet.xml`, `mobile/ios/Info.plist.snippet`
+  - `docs/mobile.md` (PWA push caveats, Android APK build instructions, iOS audio/mic Info.plist setup, Play/App Store privacy labels, test matrix) & updated `HUMAN_TODO.md`
+- **Tests:** `apps/web/tests/unit/phase-f-mobile.test.ts` (3 tests)
+
+### Acceptance Criteria
+
+- ✅ `pnpm security:check` (194+ files), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` (`apps/collab`: 7/7, `apps/web`: 93/93 unit tests; 9 RLS skipped locally), and `pnpm build` (including `/manifest.webmanifest` & `/offline`) all pass.
+- ✅ Manifest shortcuts/maskable icons, offline review queue filtering, and universal/custom-scheme `/r/<slug>` deep link parsing unit-tested.
+- ⚠️ Physical Android APK compilation (Android Studio SDK), iOS Xcode signing, and live mobile Web Push verification require human developer hardware/accounts (see `HUMAN_TODO.md`).

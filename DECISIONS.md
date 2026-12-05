@@ -96,3 +96,13 @@ Short ADR-style log of non-obvious decisions, trade-offs, and rejected alternati
   2. Enforce leaderboard privacy inside SQL (`get_friends_weekly_leaderboard()` `security definer` RPC), requiring both the caller and each returned friend to have `leaderboard_opt_in = true`, an accepted non-blocked friendship, and `show_activity = true`.
   3. Implement `en` + `hi` translations via an `I18nProvider` dictionary context + `<html lang>` switching and RTL-safe CSS logical properties (`insetInlineStart`, flex gaps) instead of URL-prefix locale routing (`/en/...`, `/hi/...`), keeping invite links (`/r/<slug>`), friend links (`/f/<token>`), and OAuth callbacks uniform across locales.
 - **Alternatives rejected:** Bundling third-party MP3 ambient audio files (licensing risk & asset bloat); URL-prefix i18n middleware rewrites (breaks compact `/r/<slug>` sharing UX).
+
+### ADR-012: Phase F PWA-First Strategy & Capacitor Store Wrapper
+
+- **Date:** 2026-12-05 (Phase F)
+- **Context:** Study Room OS needs installability on mobile devices, offline flashcard review, Web Push delivery on PWAs, and an eventual Android/iOS store build without rewriting complex web canvas/CRDT/WebRTC modules.
+- **Decision:**
+  1. Implement an explicit, transparent Service Worker (`apps/web/public/sw.js`) alongside Next.js `app/manifest.ts` rather than wrapping Next 15 Webpack with Workbox plugins (`next-pwa` has frequent Next 15 App Router incompatibilities). The worker explicitly bypasses `/api/*`, `/auth/*`, and external Supabase/LiveKit origins so authenticated data is never stale-cached.
+  2. Build an IndexedDB due-card cache + `pending_reviews` queue (`lib/srs/offlineQueue.ts`) paired with idempotent `reviewId` deduplication on `POST /api/flashcards/review`.
+  3. Wrap the web app using **Capacitor** (`apps/web/capacitor.config.ts`) rather than React Native / Expo so Tiptap + Yjs, tldraw / HTML5 Canvas, and LiveKit room controls work with 100% shared code.
+- **Alternatives rejected:** Rewriting the entire client in React Native / Expo (massive maintenance fork of rich editors, whiteboard, and LiveKit UI); Workbox webpack plugins incompatible with Turbopack/Next 15 defaults.
