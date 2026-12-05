@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Component, useEffect, useRef, useState } from 'react';
-import { Tldraw } from 'tldraw';
+import dynamic from 'next/dynamic';
 import 'tldraw/tldraw.css';
 import { useYDoc, type YDocStatus } from '@/lib/yjs/useYDoc';
 import { useYjsStore } from '@/lib/yjs/useYjsStore';
@@ -9,6 +9,15 @@ import { publicEnv } from '@/lib/env';
 import { Button } from '@/components/ui/button';
 import { CanvasWhiteboard, type CanvasElement } from './CanvasWhiteboard';
 import type { Profile } from '@/lib/supabase/types';
+
+const Tldraw = dynamic(() => import('tldraw').then((m) => m.Tldraw), {
+  ssr: false,
+  loading: () => (
+    <div className="text-muted flex h-full items-center justify-center text-xs">
+      Loading interactive whiteboard...
+    </div>
+  ),
+});
 
 type ErrorBoundaryState = { hasError: boolean; message: string };
 
@@ -55,7 +64,7 @@ export function Whiteboard({
   onStatusChange?: (status: YDocStatus) => void;
   onRegisterLabelsGetter?: (getter: () => string[]) => void;
 }) {
-  const { doc, provider, status } = useYDoc(roomId, 'board');
+  const { doc, provider, status, coldStarting, wakeSeconds } = useYDoc(roomId, 'board');
   const [forceFallback, setForceFallback] = useState(
     publicEnv.NEXT_PUBLIC_WHITEBOARD === 'fallback',
   );
@@ -129,8 +138,18 @@ export function Whiteboard({
 
   if (!store || status !== 'connected') {
     return (
-      <div className="text-muted flex h-full flex-col items-center justify-center gap-3 text-sm">
-        <span>Connecting to whiteboard...</span>
+      <div className="text-muted flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-sm">
+        <span>
+          {coldStarting
+            ? `Waking up the room workspace… (${wakeSeconds}s)`
+            : 'Connecting to whiteboard...'}
+        </span>
+        {coldStarting && (
+          <p className="text-muted max-w-xs text-xs">
+            Free-tier collaboration servers sleep after inactivity (~30-50s cold start). Retrying
+            automatically.
+          </p>
+        )}
         <Button variant="ghost" size="sm" onClick={() => setForceFallback(true)}>
           Use Simple Canvas
         </Button>

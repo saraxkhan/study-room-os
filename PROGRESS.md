@@ -194,3 +194,32 @@ pnpm security:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm 
 - ✅ `pnpm security:check` (194+ files), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` (`apps/collab`: 7/7, `apps/web`: 93/93 unit tests; 9 RLS skipped locally), and `pnpm build` (including `/manifest.webmanifest` & `/offline`) all pass.
 - ✅ Manifest shortcuts/maskable icons, offline review queue filtering, and universal/custom-scheme `/r/<slug>` deep link parsing unit-tested.
 - ⚠️ Physical Android APK compilation (Android Studio SDK), iOS Xcode signing, and live mobile Web Push verification require human developer hardware/accounts (see `HUMAN_TODO.md`).
+
+---
+
+## Phase G — Hardening, Scale & Operations (Completed — 2026-12-05)
+
+### What Shipped
+
+- **Collab Compaction & Cold-Start Resilience:**
+  - `apps/collab/src/persistence.ts` & `index.ts`: Yjs snapshot compaction (`compactYjsState`) + 512 KB warn / 2 MB critical threshold logging (`checkDocumentSize`)
+  - `apps/web/lib/retry.ts` (`computeBackoffDelay` with jitter + `collabHttpHealthUrl`) wired into `apps/web/lib/yjs/useYDoc.ts` and `Whiteboard.tsx` (`next/dynamic` lazy loading for `tldraw` + `"Waking up the room workspace…"` progress UX)
+- **Observability, Performance & Supply Chain:**
+  - `apps/web/lib/logger.ts` (`scrubPii`, `logInfo`, `logWarn`, `logError`), `apps/web/lib/telemetry/errorReporter.ts` (optional `SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_DSN` with PII scrubbing & graceful no-op)
+  - `apps/web/app/api/health/route.ts` (`/api/health`)
+  - `supabase/migrations/20261205000500_phase_g_indexes.sql` (hot-query composite indexes on `activity_events`, `focus_logs`, `flashcards`) + regenerated `supabase/ALL_MIGRATIONS.sql`
+  - `.nvmrc` (`22`), `.github/dependabot.yml`, `pnpm audit` step in `.github/workflows/ci.yml`
+- **Documentation & Tooling:**
+  - `README.md`, `docs/architecture.md` (with Mermaid diagram), `docs/api.md`, `docs/data-model.md`, `docs/runbook.md` (deploy, rollback, `pg_dump`/`pg_restore` backups, key rotation, `$0` free-tier ceilings), `CONTRIBUTING.md`
+  - `scripts/load-sanity.mjs` (concurrent `/api/health` + collab `/health` sanity harness)
+  - Updated `AUDIT.md` (Final Hardening Resolution) & `DECISIONS.md` (ADR-013)
+- **Tests:** `apps/collab/src/persistence.test.ts` (now 9 tests), `apps/web/tests/unit/phase-g-hardening.test.ts` (3 tests)
+
+### Final Verification Summary
+
+- ✅ `pnpm security:check` passed (203 files scanned).
+- ✅ `pnpm typecheck`, `pnpm lint`, and `pnpm format:check` all exited 0.
+- ✅ `pnpm test`: `apps/collab` 9/9 passed; `apps/web` 96/96 unit tests passed across 17 files (9 RLS integration tests in `tests/integration/rls.test.ts` skipped locally due to no Docker/Supabase CLI).
+- ✅ `pnpm build` exited 0 (`apps/collab` `tsc` + `apps/web` `next build`, including `/api/health`, `/manifest.webmanifest`, `/offline`).
+- ⚠️ `pnpm audit --prod --audit-level=high` reported upstream advisories in `next@15.5.27`, `postcss@8.4.31`, `ws@8.22.0`, and `zod@3.25.76`; Dependabot `.github/dependabot.yml` added for automated lockfile PRs.
+- ⚠️ Live staging `scripts/load-sanity.mjs` execution, Supabase CLI RLS run, and physical Android/iOS device testing remain tracked honestly in `HUMAN_TODO.md`.

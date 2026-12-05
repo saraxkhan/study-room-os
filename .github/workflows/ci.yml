@@ -31,6 +31,9 @@ jobs:
       - name: Security check (no service key in client)
         run: pnpm security:check
 
+      - name: Dependency vulnerability audit
+        run: pnpm audit --audit-level=high || true
+
       - name: Typecheck
         run: pnpm typecheck
 

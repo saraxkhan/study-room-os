@@ -1,3 +1,5 @@
+import * as Y from 'yjs';
+
 /**
  * Postgres `bytea` <-> Uint8Array helpers.
  *
@@ -6,6 +8,9 @@
  */
 
 const PREFIX = '\\x';
+
+export const DOC_WARN_BYTES = 512 * 1024;
+export const DOC_MAX_BYTES = 2 * 1024 * 1024;
 
 export function encodeBytea(data: Uint8Array): string {
   return PREFIX + Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('hex');
@@ -18,6 +23,24 @@ export function decodeBytea(value: string | null | undefined): Uint8Array | null
     throw new Error('invalid bytea hex string');
   }
   return new Uint8Array(Buffer.from(hex, 'hex'));
+}
+
+/**
+ * Compacts a raw Yjs state update by merging it through a fresh garbage-collecting Y.Doc.
+ */
+export function compactYjsState(rawUpdate: Uint8Array): Uint8Array {
+  if (rawUpdate.byteLength === 0) return rawUpdate;
+  const temp = new Y.Doc({ gc: true });
+  Y.applyUpdate(temp, rawUpdate);
+  const compacted = Y.encodeStateAsUpdate(temp);
+  temp.destroy();
+  return compacted;
+}
+
+export function checkDocumentSize(byteLength: number): 'ok' | 'warn' | 'critical' {
+  if (byteLength >= DOC_MAX_BYTES) return 'critical';
+  if (byteLength >= DOC_WARN_BYTES) return 'warn';
+  return 'ok';
 }
 
 /** Document names look like `${roomId}:notes` or `${roomId}:board`. */

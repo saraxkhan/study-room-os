@@ -10,7 +10,13 @@ import { Database } from '@hocuspocus/extension-database';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { authenticate } from './auth.js';
-import { decodeBytea, encodeBytea, parseDocumentName } from './persistence.js';
+import {
+  checkDocumentSize,
+  compactYjsState,
+  decodeBytea,
+  encodeBytea,
+  parseDocumentName,
+} from './persistence.js';
 
 const env = z
   .object({
@@ -75,10 +81,21 @@ const server = Server.configure({
       },
       store: async ({ documentName, state }) => {
         const { roomId, name } = parseDocumentName(documentName);
+        const compacted = compactYjsState(state);
+        const sizeStatus = checkDocumentSize(compacted.byteLength);
+        if (sizeStatus === 'warn') {
+          console.warn(
+            `[collab] document ${documentName} exceeded 512 KB (${compacted.byteLength} bytes)`,
+          );
+        } else if (sizeStatus === 'critical') {
+          console.error(
+            `[collab] document ${documentName} exceeded 2 MB ceiling (${compacted.byteLength} bytes)`,
+          );
+        }
         const { error } = await supabase.from('room_documents').upsert({
           room_id: roomId,
           name,
-          state: encodeBytea(state),
+          state: encodeBytea(compacted),
           updated_at: new Date().toISOString(),
         });
         if (error) console.error('[collab] store failed', documentName, error.message);

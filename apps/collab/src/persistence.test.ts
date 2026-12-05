@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { decodeBytea, encodeBytea, parseDocumentName } from './persistence.js';
+import {
+  checkDocumentSize,
+  compactYjsState,
+  decodeBytea,
+  DOC_MAX_BYTES,
+  DOC_WARN_BYTES,
+  encodeBytea,
+  parseDocumentName,
+} from './persistence.js';
 
 describe('bytea codec', () => {
   it('round-trips arbitrary bytes', () => {
@@ -46,5 +54,29 @@ describe('parseDocumentName', () => {
     expect(() => parseDocumentName('nope:notes')).toThrow();
     expect(() => parseDocumentName(`${id}:secret`)).toThrow();
     expect(() => parseDocumentName(`${id}:notes:x`)).toThrow();
+  });
+});
+
+describe('snapshot compaction & size checks', () => {
+  it('preserves state and compacts merged updates cleanly', () => {
+    const doc = new Y.Doc();
+    const txt = doc.getText('notes');
+    for (let i = 0; i < 40; i++) {
+      txt.insert(txt.length, `line-${i} `);
+    }
+    txt.delete(0, 50);
+    const raw = Y.encodeStateAsUpdate(doc);
+    const compacted = compactYjsState(raw);
+
+    const restored = new Y.Doc();
+    Y.applyUpdate(restored, compacted);
+    expect(restored.getText('notes').toString()).toBe(txt.toString());
+    expect(compacted.byteLength).toBeLessThanOrEqual(raw.byteLength);
+  });
+
+  it('flags document size thresholds accurately', () => {
+    expect(checkDocumentSize(1024)).toBe('ok');
+    expect(checkDocumentSize(DOC_WARN_BYTES)).toBe('warn');
+    expect(checkDocumentSize(DOC_MAX_BYTES)).toBe('critical');
   });
 });

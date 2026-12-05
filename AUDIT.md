@@ -68,3 +68,11 @@
 4. **LiveKit token route parses request body twice** (`apps/web/app/api/livekit/token/route.ts:14,34` calls `parseJson(req, Body)` twice; works only because `req.text()` isn't exhausted—no, `req.text()` IS exhausted on the second call in standard Fetch Request! Wait: in Next.js/Fetch, calling `req.text()` twice throws `TypeError: Body is unusable`! Let's fix that too!).
 5. **`get_due_cards` RPC** (`0001_init.sql:201-212`) filters by `p.card_id is null or p.due_at <= now()`, relying on `flashcards` RLS (`is_room_member(room_id)`), which is fine, though `/study` passes no room filter yet.
 6. **`next.config.ts`** has no Content-Security-Policy or security headers.
+
+---
+
+## 5. Final Hardening Resolution (Post Phase G — 2026-12-05)
+
+All code-level P0 and P1 defects above have been resolved across Phases A–G (`report/end/transcribe` pipeline, Yjs whiteboard sync & error boundary + fallback, optional AI/LiveKit graceful `503` degradation, Upstash + memory sliding-window rate limiter, `RoomLayout` 3-pane shell & mobile layout, social/study/gamification features + RLS policies, offline PWA queue + Capacitor wrapper, Render cold-start UX, Yjs snapshot compaction, hot-query indexes, PII-scrubbed logging, CI checks, and operational documentation).
+
+External live-infrastructure verification items (local Docker/Supabase CLI RLS run, physical Android/iOS builds & push testing, live staging load run) are tracked transparently in [`HUMAN_TODO.md`](./HUMAN_TODO.md).

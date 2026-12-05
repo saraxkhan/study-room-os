@@ -106,3 +106,13 @@ Short ADR-style log of non-obvious decisions, trade-offs, and rejected alternati
   2. Build an IndexedDB due-card cache + `pending_reviews` queue (`lib/srs/offlineQueue.ts`) paired with idempotent `reviewId` deduplication on `POST /api/flashcards/review`.
   3. Wrap the web app using **Capacitor** (`apps/web/capacitor.config.ts`) rather than React Native / Expo so Tiptap + Yjs, tldraw / HTML5 Canvas, and LiveKit room controls work with 100% shared code.
 - **Alternatives rejected:** Rewriting the entire client in React Native / Expo (massive maintenance fork of rich editors, whiteboard, and LiveKit UI); Workbox webpack plugins incompatible with Turbopack/Next 15 defaults.
+
+### ADR-013: Phase G Collab Cold-Start UX, Yjs Snapshot Compaction & PII-Scrubbed Telemetry
+
+- **Date:** 2026-12-05 (Phase G)
+- **Context:** Render Free collab instances sleep after ~15 minutes of inactivity, long-running rooms accumulate Yjs update tombstones in `room_documents.state`, and production logging/error telemetry must never leak transcripts, emails, or Supabase tokens.
+- **Decision:**
+  1. Compact Yjs binary snapshots on write via `compactYjsState()` (re-applying updates through a garbage-collecting `Y.Doc`) in `apps/collab/src/index.ts`, with warning/critical thresholds at 512 KB and 2 MB.
+  2. Add exponential backoff health probing (`lib/retry.ts` + `useYDoc.ts`) that detects cold starts after 1.5s and shows `"Waking up the room workspace…"` with live elapsed progress instead of failing silently.
+  3. Implement lightweight structured logging (`lib/logger.ts`) and optional Sentry Store reporting (`lib/telemetry/errorReporter.ts`) with recursive PII key/email redaction, dynamically loading heavy `tldraw` bundles via `next/dynamic`.
+- **Alternatives rejected:** Installing heavy `@sentry/nextjs` build plugins when Sentry is optional (`$0` clean-boot guarantee); external keep-alive loops violating Render ToS idle-sleep policy.
